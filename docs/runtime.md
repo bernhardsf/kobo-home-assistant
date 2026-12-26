@@ -1,0 +1,33 @@
+# How the reader works
+
+## Launch and display
+
+[Qt Home](../host/home.h) runs inside Kobo’s Nickel interface. It presents setup, settings and a local demo. Nickel handles USB, locking and power. A tap during startup cancels automatic launch. The dashboard uses a separate [KOBrowser process](../client/renderer.go) with a temporary profile and private pipes.
+
+The [display library](../display/private.c) sends frames to memory. [Qt](../host/panel.h) replaces the browser toolbar with reader controls. On the supported screen, the first 90 of 1448 physical rows belong to the native header. Touch events use the remaining viewport at scale 2. Changing KOBrowser can change this offset. Test a brightness drag after browser upgrades.
+
+## Sign-in and views
+
+[Enrollment](../client/enroll.go) uses the Home Assistant authorization flow. The [profile](../client/profile.go) binds the selected server and view paths. The reader passes short-lived tokens to the dashboard. Account labels have no effect on permissions.
+
+Standard and Custom tabs use [the regular frontend](../client/standard.js). An optional [three-tab adapter](../client/reader-tabs.js) supports previously migrated profiles whose dashboard switches sections within a single page. The household dashboard, entities and configuration are external. Some internal plugin and file identifiers retain their original names for upgrade compatibility.
+
+## Sleep and wake
+
+The [frontlight](../client/controller.go) dims on its own timer. The [sleep timer](../host/sleep.h) requests sleep from Nickel. A short power press also uses Nickel’s sleep handling. Normal suspend keeps the renderer and selected tab. A prompt or pause cancels unfinished gestures. The browser can show the previous frame until it receives a fresh reply.
+
+The Wi-Fi symbol shows the local route. Controls require a fresh authenticated reply for the active tab and wake. If Wi-Fi disappeared and returned but the old socket still looks connected, a foreground check after two seconds of unanswered ping can ask Home Assistant to reconnect once. The app keeps the view open.
+
+### Diagnose a slow return
+
+Before reopening the dashboard, save `.adds/kobrowser/v2/session.log` privately over USB. Use elapsed milliseconds within one session. The clock may exclude time spent asleep.
+
+| Log entries | What to measure |
+| --- | --- |
+| `wake without route` → `network-ready` | Time spent waiting for the local network |
+| `network-ready` → `verified` | Additional wait before controls can respond |
+| `wake-socket-retry` | The reader requested a replacement connection |
+| `socket-ready` → `verified` | Time to confirm the new connection |
+| `wake with route` → `verified` | Total wait when the link survived sleep |
+
+A retry alone does not establish success. Record the measured intervals, app version and whether USB power changed. Keep raw logs off GitHub.
