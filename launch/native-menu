@@ -1,0 +1,2 @@
+menu_item:main:Home Assistant:nickel_misc:home
+    chain_success:cmd_spawn:quiet:exec /bin/sh /mnt/onboard/.adds/kobrowser/v2/show-home.sh

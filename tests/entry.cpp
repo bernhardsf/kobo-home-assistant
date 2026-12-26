@@ -1,0 +1,54 @@
+#include <cassert>
+class HomePageView final: public QWidget {
+    Q_OBJECT
+public:
+    using QWidget::QWidget;
+};
+#include "entry.moc"
+static void wait(int n){
+    QEventLoop loop;
+    QTimer::singleShot(n,&loop,&QEventLoop::quit);
+    loop.exec();
+}
+static void tap(QWidget *w,int x,int y){
+    for(auto type:{QEvent::MouseButtonPress,QEvent::MouseButtonRelease}){
+        QMouseEvent event(type,QPointF(x,y),Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QApplication::sendEvent(w,&event);
+    }
+    wait(150);
+}
+int main(int argc,char**argv){
+    QApplication app(argc,argv);
+    QWidget window;window.resize(1072,1448);
+    HomePageView page(&window);page.setGeometry(window.rect());
+    window.show();window.activateWindow();
+    Trial::Entry entry(&app);
+    wait(300);
+    auto home=window.findChild<QWidget*>("vineaWelcome");
+    assert(Trial::enabled() && home && home->isVisible() && !Trial::Panel::current());
+    tap(home,890,1250);
+    assert(!home->isVisible());
+    assert(QProcess::execute("/bin/sh",QStringList{Trial::trial+"show-home.sh"})==0);
+    wait(800);
+    assert(home->isVisible() && !Trial::Panel::current());
+    auto profile=Trial::Profile(Trial::trial);
+    QString id(32,'A');
+    assert(Trial::persist(Trial::trial+"session-"+id,"sample"));
+    assert(profile.save({{"key",id},{"mode","standard"},{"path","/"},{"origin","https://house.test"}}));
+    // Simulate returning from setup, then open and explicitly close twice.
+    tap(home,250,1240);
+    tap(home,102,162);
+    for(int i=0;i<2;i++){
+        tap(home,401,936);
+        wait(450);
+        auto panel=window.findChild<QWidget*>("vineaV2");
+        assert(Trial::Panel::current() && panel && panel->isVisible());
+        assert(Trial::read(Trial::trial+"session.log").contains("verified"));
+        tap(panel,1022,45);
+        // The test drives nested event loops, so flush deleteLater from the outer level.
+        QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        wait(350);
+        assert(!Trial::Panel::current() && home->isVisible());
+    }
+    puts("Native launcher, stock Home, menu script, reopen and close passed without a v1 installation.");
+}

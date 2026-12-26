@@ -1,0 +1,34 @@
+# Local builds, SDKs and browser fixtures
+/build/
+/dist/
+/kit/
+/.venv/
+__pycache__/
+*.py[cod]
+*.so
+*.tgz
+*.zip
+*.dmg
+.DS_Store
+client/setup.js
+# Reader state and private development files
+.env*
+*.log
+*.pem
+*.key
+*.heic
+*.HEIC
+.secrets*
+.local/
+.adds/
+.kobo/
+.storage/
+profile.json
+session-*
+.clara-grant
+ha-profile/
+settings/
+secrets.yaml
+configuration.yaml
+*.sqlite*
+*.db

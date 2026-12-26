@@ -1,0 +1,353 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Sleep has its own allowlist. The front light still tops out at ten minutes.
+func sleepDelay(value string) int {
+	switch value {
+	case "0", "15", "30", "60", "120", "300", "600", "1800", "3600", "10800", "21600", "43200", "86400":
+		n, _ := strconv.Atoi(value)
+		return n
+	}
+	return -1
+}
+
+// Only the Qt parent can write these messages. Keep the touch stream separate
+// from the page bridge and discard incomplete gestures across sleep.
+type control struct {
+	nav                                    navigation
+	pausedPower                            powerSample
+	resuming                               bool
+	b                                      *bridge
+	c                                      controller
+	history                                *chargeLog
+	attached, dashboard, awake, held, live bool
+	epoch                                  uint64
+	tab                                    int
+}
+
+func (r *control) emit(name string, data any) {
+	if !r.attached || !r.awake || !r.dashboard {
+		return
+	}
+	payload, err := json.Marshal(data)
+	if err != nil {
+		return
+	}
+	exp := `if(self===top && location.origin===` + jsString(active.Origin) + `)window.dispatchEvent(new CustomEvent(` + jsString(name) + `,{detail:` + string(payload) + `}))`
+	r.b.send("Runtime.evaluate", obj{"expression": exp, "silent": true})
+}
+
+func (r *control) battery(now time.Time, force bool) {
+	if data := r.history.sample(batteryRoot, now.Unix(), force); data != "" {
+		r.emit("clara-battery", json.RawMessage(data))
+		n, charging := gauge(batteryRoot)
+		fmt.Println("battery", n, charging)
+	}
+}
+
+func (r *control) touch(kind string, x, y int) {
+	if !r.live || !r.awake || !r.dashboard || x < 0 || x >= 1072 || y < 0 || y >= 1358 {
+		return
+	}
+	typ, ok := map[string]string{"down": "touchStart", "move": "touchMove", "up": "touchEnd", "cancel": "touchCancel"}[kind]
+	if !ok || (kind == "down") == r.held {
+		return
+	}
+	points := []obj{}
+	if kind == "down" || kind == "move" {
+		points = append(points, obj{"x": float64(x) / 2, "y": float64(y) / 2, "id": 1})
+		r.held = true
+	} else {
+		r.held = false
+	}
+	r.b.send("Input.dispatchTouchEvent", obj{"type": typ, "touchPoints": points})
+}
+
+func (r *control) invalidate() {
+	if r.held {
+		r.touch("cancel", 0, 0)
+	}
+	r.live = false
+}
+
+func (r *control) command(s string, now time.Time) bool {
+	var epoch uint64
+	var tab int
+	if s == "quit" {
+		return false
+	}
+	if s == "pause" {
+		if r.awake {
+			r.resuming = r.dashboard
+			r.pausedPower = samplePower()
+			r.invalidate()
+			r.awake = false
+			r.nav.stopCheck()
+			r.c.adjust(int(r.b.tools.light.Swap(0)), now)
+			r.c.saveLevel(now)
+			// Never write the backlight while Nickel owns a modal or sleeps.
+		}
+		return true
+	}
+	if _, e := fmt.Sscanf(s, "resume %d %d", &epoch, &tab); e == nil && epoch >= r.epoch && tab >= 0 && tab < active.count() {
+		if !r.awake && r.pausedPower != (powerSample{}) {
+			r.pausedPower.compare(samplePower(), r.b.note)
+			r.pausedPower = powerSample{}
+		}
+		r.invalidate()
+		if active.Mode == "custom" && tab != r.tab {
+			r.nav.retry()
+			r.dashboard = false
+		}
+		r.epoch, r.tab, r.awake = epoch, tab, true
+		if r.dashboard {
+			// Let the browser verify HA while we read the backlight and
+			// battery gauge and possibly save a point to the history file.
+			r.probe()
+			r.c.wakeLight(now)
+			fmt.Println("lit")
+			r.battery(now, true)
+		}
+		return true
+	}
+	if !r.awake {
+		return true
+	}
+	if s == "route-ready" {
+		// A route can return during the cold-start backoff. Only advance
+		// a failed reachability check, never navigate an existing page.
+		if r.attached && !r.nav.document && r.nav.failures > 0 && r.nav.waiting == nil {
+			r.nav.next = now
+			r.startPage(now)
+		}
+		return true
+	}
+	if s == "reload" {
+		r.invalidate()
+		// A failed first visit can leave Chromium on about:blank. Retry
+		// always targets the configured URL until a document has answered.
+		if r.dashboard && r.nav.document {
+			r.b.send("Page.reload", obj{"ignoreCache": true})
+		} else {
+			r.b.note("retry dashboard URL")
+			r.nav.retry()
+			r.startPage(now)
+		}
+		r.dashboard = false
+		return true
+	}
+	if !r.attached || !r.dashboard {
+		return true
+	}
+	if s == "check" {
+		r.probe()
+		return true
+	}
+	if s == "activity" {
+		wasDim := r.c.dim
+		r.c.mark("touch")
+		r.c.tick(now)
+		if wasDim && !r.c.dim {
+			fmt.Println("lit")
+		}
+		return true
+	}
+	if !r.live {
+		return true
+	}
+	if raw, ok := strings.CutPrefix(s, "sleep-result "); ok {
+		value, status, found := strings.Cut(raw, " ")
+		if delay := sleepDelay(value); found && delay >= 0 && (status == "saved" || status == "failed") {
+			r.emit("clara-sleep", obj{"seconds": delay, "saved": status == "saved"})
+		}
+		return true
+	}
+	if s == "tools" || strings.HasPrefix(s, "tools ") {
+		// Older hosts lack a sleep clock. Never offer a timer they cannot run.
+		sleep := sleepDelay(strings.TrimPrefix(s, "tools "))
+		level := 0
+		if r.c.enabled {
+			level = r.c.on
+		}
+		r.battery(now, true)
+		r.emit("clara-tools", obj{"level": level, "seconds": r.c.timeout, "sleep": sleep})
+		return true
+	}
+	if _, e := fmt.Sscanf(s, "tab %d", &tab); e == nil && tab >= 0 && tab < active.count() {
+		if active.Mode == "custom" && r.tab != tab {
+			r.invalidate()
+			r.dashboard = false
+			r.tab = tab
+			r.nav.retry()
+			r.startPage(now)
+			return true
+		}
+		r.tab = tab
+		r.emit("clara-kiosk-tab", tab)
+		return true
+	}
+	var kind string
+	var x, y int
+	if _, e := fmt.Sscanf(s, "%s %d %d", &kind, &x, &y); e == nil {
+		r.touch(kind, x, y)
+	}
+	return true
+}
+
+func (r *control) probe() {
+	r.emit("clara-check", obj{"epoch": r.epoch, "tab": r.tab, "resuming": r.resuming})
+}
+
+func (r *control) settings(now time.Time) {
+	if !r.awake || !r.dashboard {
+		return
+	}
+	if r.held {
+		r.c.last = now
+	}
+	tools := &r.b.tools
+	r.c.adjust(int(tools.light.Swap(0)), now)
+	if n := int(tools.timeout.Swap(0)); n > 0 {
+		if !r.c.setTimeout(n, now) {
+			n = -r.c.timeout
+		}
+		r.emit("clara-timeout", n)
+	}
+	if n := int(tools.language.Swap(0)); n > 0 && n <= len(readerLanguages) {
+		if !writePreference(filepath.Join(profile, "language"), readerLanguages[n-1]) {
+			n = 0
+		}
+		r.emit("clara-language", n)
+	}
+	wasDim := r.c.dim
+	r.c.tick(now)
+	if !wasDim && r.c.dim {
+		fmt.Println("dim")
+	}
+	r.battery(now, false)
+	if tools.refresh.Swap(false) {
+		fmt.Println("loading")
+		r.command("reload", now)
+	}
+}
+
+func serve(tmp string, b *bridge, done <-chan struct{}) string {
+	r := control{b: b, c: controller{dir: tmp, preference: profile + "/front-light-seconds"}, history: openChargeLog(profile)}
+	defer r.nav.stopCheck()
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+	defer signal.Stop(stop)
+	lines := make(chan string, 32)
+	go func() {
+		defer close(lines)
+		in := bufio.NewScanner(os.Stdin)
+		for in.Scan() {
+			lines <- in.Text()
+		}
+	}()
+	tick := time.NewTicker(200 * time.Millisecond)
+	defer tick.Stop()
+	var check time.Time
+	lightStarted := false
+	defer func() {
+		if lightStarted && guardReason() == "" {
+			if r.awake {
+				r.c.restore()
+			} else {
+				r.c.saveLevel(time.Now())
+			}
+		}
+	}()
+	for {
+		select {
+		case <-stop:
+			return "term"
+		case <-done:
+			return "renderer"
+		case s, ok := <-lines:
+			if !ok || !r.command(s, time.Now()) {
+				return "closed"
+			}
+		case message := <-b.updates:
+			switch message {
+			case "disconnected", "isolation", "signed-out", "renderer":
+				return message
+			case "attached":
+				r.attached = true
+				if r.awake {
+					n, charging := gauge(batteryRoot)
+					fmt.Println("battery", n, charging)
+				}
+			case "signed-in":
+				// Progress only. This must never mark the dashboard live.
+			case "navigation-failed":
+				r.nav.failed(time.Now())
+				continue
+			case "loading", "unavailable":
+				r.resuming = false
+				if message == "loading" {
+					r.nav.received()
+				}
+				r.invalidate()
+				r.dashboard = false
+			case "offline":
+				r.invalidate()
+			case "link-ready":
+				// A restored link can shorten the two-second poll interval.
+				// Only a reply for this wake and tab can re-enable input.
+				if !r.live {
+					r.probe()
+				}
+				continue
+			case "dashboard":
+				r.nav.received()
+				r.dashboard = true
+				if r.awake {
+					r.probe()
+				}
+			default:
+				if strings.HasPrefix(message, "sleep-set ") {
+					if r.live && r.awake && r.dashboard {
+						fmt.Println(message)
+					}
+					continue
+				}
+				if !r.awake || !r.dashboard || message != "online "+strconv.FormatUint(r.epoch, 10)+" "+strconv.Itoa(r.tab) {
+					continue
+				}
+				r.resuming = false
+				r.live = true
+			}
+			fmt.Println(message)
+		case now := <-tick.C:
+			if now.After(check) {
+				if reason := guardReason(); reason != "" {
+					return reason
+				}
+				check = now.Add(time.Second)
+			}
+			if r.awake && r.nav.exhausted(now) {
+				return "page-timeout"
+			}
+			r.startPage(now)
+			if !lightStarted && r.awake && r.dashboard {
+				r.c.start(lightRoot, now)
+				lightStarted = true
+				r.battery(now, true)
+			}
+			r.settings(now)
+		}
+	}
+}
