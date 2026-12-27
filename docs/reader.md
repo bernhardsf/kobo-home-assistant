@@ -52,6 +52,22 @@ In **Standard**, set **Dashboard URL** to your view path, for example `/lovelace
   <img src="images/loading-4.png" width="32%" alt="Wait for the dashboard to load">
 </p>
 
+## 🗑️ Uninstall
+
+1. Export custom tabs first. While online, tap **Settings → Connection → Sign out**. If that fails, revoke the reader session in Home Assistant. Close the app and connect over USB.
+2. Open Terminal in the extracted installer folder for the installed version. If your ZIP predates the [uninstaller](../uninstall.py), save that script beside `native.py`. Preview removal, then apply it only if the preview looks right.
+
+~~~sh
+python3 -B uninstall.py
+python3 -B uninstall.py --apply
+~~~
+
+3. Eject, unplug and restart. Tap **NickelMenu → Finish uninstall** to verify and remove the native plugin. Wait for **Home Assistant removed**, then restart. Confirm the launcher and menu entry are gone before reinstalling with `native.py fresh`.
+
+The script saves settings, tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
+
+**Tested on simulated storage only.** If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
+
 ## 🛟 Recovery
 
 - **Waiting for Home Assistant** · Check Wi-Fi and the server address. Controls wait for a fresh reply. Use **Retry** if needed. Copy `session.log` from `.adds/kobrowser/v2/` privately before reopening repeatedly.

@@ -3,11 +3,15 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import subprocess
+import tarfile
+import shlex
 import tempfile
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import native as n
+import uninstall as u
 import sleep_images
 import base64
 
@@ -88,6 +92,81 @@ def patch_roundtrip(base,new,prior):
     assert (slot/'sleep-images/preserved.jpg').read_text()=='fixture'
     assert (drive/'.kobo/screensaver/picture.png').read_text()=='untouched'
 
+@patch('uninstall.os.sync')
+def removal(base, package, _sync):
+    drive = fixture(base)
+    slot, menu = drive/n.SLOT, drive/u.MENU
+    n.install(drive, package, None, base/'setup', 'fresh')
+    reject(lambda: u.uninstall(drive, package))
+    (drive/n.UPDATE).unlink()
+    (slot/'sleep-images').mkdir()
+    (slot/'sleep-images/art.jpg').write_bytes(b'art')
+    (slot/'tabs-export.json').write_text('[]')
+    (slot/'settings/language').write_text('de')
+    for name in ('session-' + 'a'*32, 'profile.json', 'session.1.log'):
+        (slot/name).write_bytes(b'private')
+    extra = drive/n.NM/'other'
+    extra.write_bytes(b'other')
+    original = menu.read_bytes()
+    assert u.uninstall(drive, package) == 3 and menu.read_bytes() == original
+    reject(lambda: u.uninstall(drive, package, drive/'backup'))
+    (slot/'foreign').touch()
+    reject(lambda: u.uninstall(drive, package, base/'unknown'))
+    (slot/'foreign').unlink()
+    (slot/'sleep-images/link').symlink_to(extra)
+    reject(lambda: u.uninstall(drive, package, base/'link'))
+    (slot/'sleep-images/link').unlink()
+    with patch.object(shutil, 'copyfile', side_effect=OSError('disk full')):
+        reject(lambda: u.uninstall(drive, package, base/'full'))
+    assert menu.read_bytes() == original and (slot/'profile.json').exists()
+    menu.write_bytes(b'unrelated')
+    reject(lambda: u.uninstall(drive, package, base/'wrong'))
+    menu.write_bytes(original)
+    backup = base/'private'
+    remove_tree = shutil.rmtree
+    def interrupt_cleanup(path, *args, **kwargs):
+        if Path(path) == drive/u.PARKED:
+            raise OSError('interrupted')
+        return remove_tree(path, *args, **kwargs)
+    with patch.object(shutil, 'rmtree', side_effect=interrupt_cleanup):
+        reject(lambda: u.uninstall(drive, package, backup))
+    assert (drive/u.PARKED).exists()
+    assert (backup/'sleep-images/art.jpg').read_bytes() == b'art'
+    assert (backup/'settings/language').read_text() == 'de'
+    assert (backup/'tabs-export.json').read_text() == '[]'
+    assert not any(b'private' in p.read_bytes() for p in backup.rglob('*') if p.is_file())
+
+    # Exercise the actual one-shot NickelMenu shell command on isolated paths.
+    plugin = base/'fake-plugin.so'
+    plugin.write_bytes(b'wrong plugin')
+    script = menu.read_text().split(':8000:',1)[1]
+    script = script.replace('/mnt/onboard', shlex.quote(str(drive))).replace(
+        u.PLUGIN, shlex.quote(str(plugin))).replace('; sync;', '; true;')
+    assert '/mnt/onboard' not in script and '/usr/local/Kobo' not in script
+    if not shutil.which('sha256sum'):
+        script = 'sha256sum() { shasum -a 256 "$@"; }; ' + script
+    def finish():
+        return subprocess.run(['/bin/sh', '-c', script], capture_output=True).returncode
+    assert finish() and plugin.exists() and menu.exists()
+    assert u.uninstall(drive, package, base/'retry') == 3
+    assert not slot.exists() and not (drive/u.PARKED).exists()
+    assert u.uninstall(drive, package) is None
+    reject(lambda: n.install(drive, package, None, base/'early', 'fresh'))
+    assert finish() and plugin.exists() and menu.exists()
+    with tarfile.open(package/'Kobo.tgz') as archive:
+        plugin.write_bytes(archive.extractfile('imageformats/'+n.PLUGIN).read())
+    assert finish() == 0 and not plugin.exists() and not menu.exists()
+    assert extra.read_bytes() == b'other'
+    assert (drive/'.kobo/screensaver/picture.png').read_text() == 'untouched'
+    n.install(drive, package, None, base/'reinstall', 'fresh')
+    assert not (slot/'profile.json').exists() and menu.read_bytes() == original
+    assert finish() and menu.read_bytes() == original
+    (drive/n.UPDATE).unlink()
+    n.install(drive, package, None, base/'disable', 'disable')
+    assert u.uninstall(drive, package, base/'disabled') == 0
+    assert finish() == 0 and not menu.exists()
+
+
 if __name__=='__main__':
     new=n.DEFAULT/'package'
     with tempfile.TemporaryDirectory() as tmp:
@@ -122,4 +201,5 @@ if __name__=='__main__':
             (prior/'VERSION').write_text(prior_version+'\n')
             patch_roundtrip(base/prior_version,dest,prior)
         fresh(base/'new',dest)
-    print('Synthetic USB fresh, interrupted install, patch, rollback and disable passed.')
+        removal(base/'remove',dest)
+    print('Synthetic USB fresh, interrupted install, patch, rollback, disable, uninstall and reinstall passed.')
