@@ -6,6 +6,8 @@
 
 Tap **×** to leave the dashboard, then **Settings**. Before sign-in, choose **Device settings**. Use **Startup** to open Home Assistant on boot. **Language & time** changes dashboard language and the Home clock. The launcher stays in English.
 
+💾 [Keep your preferences across reinstalls](reader.md#-keep-your-settings). Export custom tabs before signing out.
+
 ## 🧭 Dashboard & tabs
 
 Choose **Standard** for Home Assistant navigation, **Demo** for simulated controls, or **Custom tabs** to build a header. Tap **Add tab**, enter a name and a path on the same server, then choose an icon and position. Choose the default tab, **Preview** and **Save dashboard**.

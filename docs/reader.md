@@ -52,10 +52,18 @@ In **Standard**, set **Dashboard URL** to your view path, for example `/lovelace
   <img src="images/loading-4.png" width="32%" alt="Wait for the dashboard to load">
 </p>
 
+## 💾 Keep your settings
+
+The updated installer saves preferences before **patch**, **undo-patch** and **uninstall**. It writes `.adds/kobrowser/kobo-home-settings.json` on the reader and prints the location of a second copy on your computer. To save at any other time, connect over USB and run `python3 -B native.py save-settings`. Connecting alone does nothing.
+
+- **Reinstall** · `native.py fresh` restores brightness, light and sleep timers, battery mode, language, clock zone, refresh, wake, warning and startup preferences. Signing out turns off automatic startup. Sign in again and import your exported tabs separately.
+- **After a reset** · Copy the saved JSON back to `.adds/kobrowser/` before installing. It contains no server address, login, session, dashboard links or pictures.
+- **Start over** · Use `python3 -B native.py fresh --clean` to ignore saved settings. To remove the reader copy during uninstall, add `--forget-settings` to both uninstall commands below.
+
 ## 🗑️ Uninstall
 
 1. Export custom tabs first. While online, tap **Settings → Connection → Sign out**. If that fails, revoke the reader session in Home Assistant. Close the app and connect over USB.
-2. Open Terminal in the extracted installer folder for the installed version. If your ZIP predates the [uninstaller](../uninstall.py), save that script beside `native.py`. Preview removal, then apply it only if the preview looks right.
+2. Open Terminal in the extracted installer folder for the installed version. The original v2.2.6 ZIP predates automatic restore. For that version, use the updated [native.py](../native.py) and [uninstall.py](../uninstall.py) together in the extracted folder. Preview removal, then apply it only if the preview looks right.
 
 ~~~sh
 python3 -B uninstall.py
@@ -66,7 +74,7 @@ python3 -B uninstall.py --apply
 
 The script saves settings, exported tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
 
-**Verified on a Clara Colour 0393 with firmware 6.1.286258.** Removing v2.2.6 restored the stock home screen. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
+**Verified on a Clara Colour 0393 with firmware 6.1.286258.** Removing v2.2.6 restored the stock home screen and reinstalling opened the welcome screen. Automatic preference restore has been tested on simulated storage only. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
 
 ## 🛟 Recovery
 
