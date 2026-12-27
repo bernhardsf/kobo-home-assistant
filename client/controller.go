@@ -12,6 +12,7 @@ import (
 // The only inter-process messages are fixed marker names in this session's
 // private RAM directory. No coordinates, input history or credentials.
 type controller struct {
+	explicitTimeout                   bool
 	dir, file                         string
 	initial, on                       int
 	timeout                           int
@@ -57,6 +58,7 @@ func (c *controller) start(path string, now time.Time) {
 	if data, err := os.ReadFile(c.preference); err == nil {
 		if n := lightTimeout(strings.TrimSpace(string(data))); n > 0 {
 			c.timeout = n
+			c.explicitTimeout = true
 		}
 	}
 	c.file = filepath.Join(path, "max_brightness")
@@ -245,13 +247,14 @@ func (c *controller) setTimeout(n int, now time.Time) bool {
 		return false
 	}
 	c.last = now
-	if n == c.timeout {
+	if n == c.timeout && c.explicitTimeout {
 		return true
 	}
 	if !writePreference(c.preference, strconv.Itoa(n)) {
 		return false
 	}
 	c.timeout = n
+	c.explicitTimeout = true
 	return true
 }
 

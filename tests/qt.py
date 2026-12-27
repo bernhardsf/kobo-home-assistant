@@ -33,6 +33,10 @@ with tempfile.TemporaryDirectory() as tmp:
     app=work/'usb/.adds/kobrowser'
     slot=app/'v2'
     for folder in [app/'bin',slot/'settings',work/'usb/.kobo']:folder.mkdir(parents=True)
+    # Exercise a real panel with compressed inactivity deadlines in this
+    # disposable fixture only. widget.cpp tests the production boundaries.
+    clock=host/'power.h'
+    clock.write_text(clock.read_text().replace("ms<30000","ms<600").replace("ms>=300000","ms>=1500"))
     (work/'uptime').write_text('34.05 1')
     (work/'usb/.kobo/version').write_text('fixture,test,6.1.286258,0393')
     (app/'VERSION').write_text('0.1.0')

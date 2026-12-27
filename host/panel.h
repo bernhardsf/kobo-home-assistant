@@ -20,6 +20,7 @@
 #include <cstring>
 #include "session.h"
 #include "profile.h"
+#include "power.h"
 #include "keys.h"
 #include "sleep.h"
 #include "wifi.h"
@@ -152,6 +153,45 @@ class Panel final : public QObject {
     bool authorizing() const{return !nav.auth.isEmpty();}
     Startup startup;
     IdleSleep idle;
+    PowerPolicy policy;
+    QElapsedTimer lastTouch,ecoGauge;
+    bool resting=false,quiet=false;
+    static bool onCharger();
+    void sendPolicy(bool saved=true){
+        send("policy "+policy.choice+" "+policy.active(charging)+(saved?" ok":" error"));
+    }
+    void pace(bool reduce){
+        if(reduce==quiet)return;
+        quiet=reduce;
+        poll.setInterval(quiet?1000:400);
+        send(quiet?"pace quiet":"pace fast");
+    }
+    void activeTouch(){
+        lastTouch.start();
+        pace(false);
+    }
+    void rest(){
+        // Freeze the visible frame and close both input gates. Keep the
+        // independently armed Nickel sleep deadline and the browser alive.
+        resting=true;
+        if(expanded){expanded=false;surface->update(210,90,540,530);}
+        paintSoon.stop();
+        state.pause();
+        send("eco-idle");
+        wifi.reset();
+        ecoGauge.start();
+        note("eco idle");
+        top();
+    }
+    void leaveRest(){
+        resting=false;
+        activeTouch();
+        idle.stop();
+        note("eco resume");
+        if(!hasRoute())connectWifi();
+        resume();
+        dirty=true;
+    }
     WifiActivity wifi;
     QTimer poll,paintSoon,wakeCheck;
     QElapsedTimer sinceProbe,sinceLink,openingTime,clock;
@@ -242,6 +282,7 @@ class Panel final : public QObject {
             state.count=nav.count();
             if(expanded){expanded=false;surface->update(210,90,540,530);}
         }
+        activeTouch();
         state.resume();
         send("resume "+QByteArray::number(qulonglong(state.epoch))+" "+QByteArray::number(state.tab));
         sinceProbe.start();
@@ -250,6 +291,7 @@ class Panel final : public QObject {
         top();
     }
     void pause(){
+        if(resting){resting=false;idle.stop();activeTouch();return;}
         if(!state.awake())return;
         expanded=typing=false;
         wifi.reset();
@@ -261,6 +303,7 @@ class Panel final : public QObject {
         note("inactive");
     }
     void retire(){
+        resting=false;activeTouch();
         wifi.reset();
         idle.stop();
         wakeCheck.stop();
@@ -296,7 +339,9 @@ class Panel final : public QObject {
             note("suspend gap");
         }
         offset=now;
+        if(resting)return;
         if(state.phase==Session::Paused){
+            activeTouch();
             if(!nav.resume||authorizing()){dismiss();return;}
             // A routine verification is not evidence of an outage. Keep the
             // previous header briefly. Input still requires the new reply.
@@ -330,9 +375,26 @@ class Panel final : public QObject {
             if(!present())return;
         }
         ensureActive();
+        if(resting){
+            if(ecoGauge.elapsed()>=15000){
+                ecoGauge.restart();
+                if(policy.boost() && onCharger()){
+                    charging=true;
+                    sendPolicy();
+                    leaveRest();
+                }else if(hasRoute()!=paintedRoute)top();
+            }
+            return;
+        }
         if(!state.awake())return;
         if(dirty && !paintSoon.isActive())flush();
         if(state.accepts()){
+            if(!lastTouch.isValid())lastTouch.start();
+            const auto next=policy.pace(charging,lastTouch.elapsed());
+            if(!authorizing() && !idle.held && gesture<0){
+                pace(next!=PowerPolicy::Fast);
+                if(next==PowerPolicy::Rest){rest();return;}
+            }
             const auto result=wifi.tick(clock.elapsed(),hasRoute);
             if(result==WifiActivity::Started)note("wifi activity started");
             if(result==WifiActivity::Unavailable)note("wifi activity unavailable");
@@ -387,10 +449,11 @@ class Panel final : public QObject {
         auto &p=job->process;
         connect(&job->monitor,&QFileSystemWatcher::fileChanged,this,[this]{
             dirty=true;
-            if(state.awake() && !paintSoon.isActive())paintSoon.start(55);
+            if(state.awake() && !paintSoon.isActive())paintSoon.start(quiet?500:55);
         });
         connect(&p,&QProcess::started,this,[this]{
             note("started");
+            if(!authorizing()){activeTouch();sendPolicy();}
             if(inFront() && state.awake())resume();
             else pause();
         });
@@ -407,6 +470,7 @@ class Panel final : public QObject {
         repaintPanel();
     }
     void output(const QByteArray &line){
+        if(resting && !line.startsWith("exit "))return;
         auto fields=line.split(' ');
         if(line.startsWith("views ")&&nav.includeViews&&state.accepts()&&state.tab<nav.pins){
             const auto entries=QJsonDocument::fromJson(line.mid(6));
@@ -469,13 +533,19 @@ class Panel final : public QObject {
         }else if(fields.size()==3 && fields[0]=="online"){
             const bool waiting=!state.accepts();
             state.ready(fields[1].toULongLong(),fields[2].toInt());
-            if(waiting && state.accepts())idle.arm();
+            if(waiting && state.accepts()){idle.arm();activeTouch();}
             if(state.reply){
                 wakeCheck.stop();
                 note("verified");
                 unavailable=disconnected=false;
                 dirty=true;
                 flush();
+                top();
+            }
+        }else if(fields.size()==2 && fields[0]=="power-set"){
+            if(state.accepts() && inFront() && !authorizing()){
+                sendPolicy(policy.save(fields[1]));
+                activeTouch();
                 top();
             }
         }else if(fields.size()==2 && fields[0]=="sleep-set"){
@@ -486,7 +556,11 @@ class Panel final : public QObject {
             bool plugged=fields[2]=="true";
             if(pct!=charge || plugged!=charging){
                 charge=pct;
-                charging=plugged;
+                if(charging!=plugged){
+                    charging=plugged;
+                    sendPolicy();
+                    if(policy.active(charging)=='P')pace(false);
+                }
                 top();
             }
         }else if(line=="dim" || line=="lit"){
@@ -546,6 +620,12 @@ class Panel final : public QObject {
         ensureActive();
         if(!inFront())return;
         cancel();
+        if(resting){
+            if(p.x()>=968 && p.y()<bar){gesture=4;return;}
+            leaveRest();
+            return;
+        }
+        activeTouch();
         idle.beginTouch();
         send("activity");
         if(dim && hit(p)!=4){dim=false;return;}
@@ -633,13 +713,13 @@ public:
     Panel(QWidget *welcome,const QString &executable=trial+"panel",
           NickelSleep power=NickelSleep::resolve(),const QString &preference=trial+"settings/sleep-seconds",
           bool (*route)()=readerRoute,WifiActivity activity=WifiActivity::resolve(),Navigation config={})
-        :QObject(qApp), hasRoute(route), nav(config), idle(power,preference), wifi(activity), program(executable){
+        :QObject(qApp), hasRoute(route), nav(config), idle(power,preference), policy(QFileInfo(preference).dir().filePath("power-mode")), wifi(activity), program(executable){
         current()=this;
         state.count=nav.count();state.tab=nav.first;
         clock.start();
         connect(&idle.timer,&QTimer::timeout,this,[this]{
             ensureActive();
-            if(!state.accepts() || !inFront() || idle.held || gesture>=0 || idle.seconds<=0)return;
+            if((!state.accepts() && !resting) || !inFront() || idle.held || gesture>=0 || idle.seconds<=0)return;
             note("idle sleep requested");
             if(!idle.power.sleep())note("idle sleep unavailable");
         });

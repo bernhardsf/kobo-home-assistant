@@ -163,13 +163,21 @@
         }
         if(op=="defaults"){
             auto data=config.data;for(auto k:{"zone","refresh","boot","warning","resume"})data.remove(k);
-            if(config.save(data)&&config.write("front-light-level","15")&&config.write("front-light-seconds","30")&&
+            if(config.save(data)&&config.write("front-light-level","15")&&config.write("power-mode","B1")&&config.write("front-light-seconds","auto")&&
                config.write("sleep-seconds","600")&&config.write("language","en"))go("settings");
             else notice="Could not restore all preferences.";
             return;
         }
         if(op=="battery"){batteryReturn=page;go("battery");return;}
         if(op=="brightness"){if(!config.write("front-light-level",QString::number(qMax(1,pct))))notice="Could not save brightness.";return;}
+        if(op=="profile"||(op=="toggle"&&arg=="chargeBoost")){
+            auto power=powerPolicy();
+            auto value=power.choice;
+            if(op=="profile")value[0]=arg.at(0).toLatin1();
+            else value[1]=power.boost()?'0':'1';
+            if(!power.save(value))notice="Could not save power mode.";
+            return;
+        }
         if(op=="toggle"&&arg=="includeViews"){draft[arg]=!draft.value(arg).toBool();return;}
         if(op=="toggle"){if(!config.set(arg,!config.option(arg,arg!="boot")))notice="Could not save the setting.";return;}
         if(op=="choose"){
@@ -180,7 +188,8 @@
             else if(arg=="first")choice=draft.value("first").toInt();
             else if(arg=="language")choice=languages.indexOf(config.pref(arg,"en"));
             else if(arg=="zone"||arg=="refresh")choice=choices().indexOf(config.value(arg,choices().first()));
-            else choice=delays.indexOf(config.pref(arg,arg=="sleep-seconds"?"600":"30").toInt());
+            else if(arg=="front-light-seconds")choice=delays.indexOf(lightSeconds());
+            else choice=delays.indexOf(config.pref(arg,"600").toInt());
             offset=choice/12*12;go("choose");return;
         }
         if(op=="pick"){pick(i);return;}

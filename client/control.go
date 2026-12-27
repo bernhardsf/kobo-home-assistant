@@ -25,7 +25,13 @@ func sleepDelay(value string) int {
 
 // Only the Qt parent can write these messages. Keep the touch stream separate
 // from the page bridge and discard incomplete gestures across sleep.
+func validPower(v string) bool {
+	return len(v) == 2 && strings.ContainsAny(v[:1], "PBE") && (v[1] == '0' || v[1] == '1')
+}
+
 type control struct {
+	policy, effective                      string
+	quiet                                  bool
 	extras                                 []link
 	extraScript                            string
 	lastPin                                int
@@ -85,14 +91,51 @@ func (r *control) invalidate() {
 	r.live = false
 }
 
+func (r *control) powerDetails(saved bool) obj {
+	return obj{"choice": r.policy, "active": r.effective, "saved": saved, "seconds": r.c.timeout}
+}
+func (r *control) applyDefaults() {
+	if r.c.explicitTimeout || r.effective == "" {
+		return
+	}
+	r.c.timeout = 15
+	if r.effective == "P" {
+		r.c.timeout = 30
+	}
+}
+
 func (r *control) command(s string, now time.Time) bool {
+	if s == "pace quiet" || s == "pace fast" {
+		r.quiet = s == "pace quiet"
+		return true
+	}
+	if strings.HasPrefix(s, "policy ") {
+		f := strings.Fields(s)
+		if len(f) == 4 && validPower(f[1]) && (f[2] == f[1][:1] || (f[1][1] == '1' && f[2] == "P")) && (f[3] == "ok" || f[3] == "error") {
+			if r.history != nil && r.effective != f[2] {
+				r.history.trend = drainTrend{}
+			}
+			r.policy, r.effective = f[1], f[2]
+			r.applyDefaults()
+			if r.live {
+				r.emit("clara-power", r.powerDetails(f[3] == "ok"))
+			}
+		}
+		return true
+	}
 	var epoch uint64
 	var tab int
 	if s == "quit" {
 		return false
 	}
-	if s == "pause" {
+	if s == "pause" || s == "eco-idle" {
+		if s == "eco-idle" && r.awake && r.dashboard {
+			r.c.sleepLight()
+		}
 		if r.awake {
+			if r.history != nil {
+				r.history.trend = drainTrend{}
+			}
 			r.resuming = r.dashboard
 			r.pausedPower = samplePower()
 			r.invalidate()
@@ -194,7 +237,7 @@ func (r *control) command(s string, now time.Time) bool {
 			level = r.c.on
 		}
 		r.battery(now, true)
-		r.emit("clara-tools", obj{"level": level, "seconds": r.c.timeout, "sleep": sleep})
+		r.emit("clara-tools", obj{"level": level, "seconds": r.c.timeout, "sleep": sleep, "power": r.powerDetails(true)})
 		return true
 	}
 	if _, e := fmt.Sscanf(s, "tab %d", &tab); e == nil && tab >= 0 && tab < r.routes().count() {
@@ -337,8 +380,16 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 		case <-done:
 			return "renderer"
 		case s, ok := <-lines:
+			quiet := r.quiet
 			if !ok || !r.command(s, time.Now()) {
 				return "closed"
+			}
+			if quiet != r.quiet {
+				if r.quiet {
+					tick.Reset(time.Second)
+				} else {
+					tick.Reset(200 * time.Millisecond)
+				}
 			}
 		case message := <-b.updates:
 			switch message {
@@ -371,7 +422,7 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 					}
 					continue
 				}
-				if strings.HasPrefix(message, "sleep-set ") {
+				if strings.HasPrefix(message, "sleep-set ") || strings.HasPrefix(message, "power-set ") {
 					if r.live && r.awake && r.dashboard {
 						fmt.Println(message)
 					}
@@ -395,6 +446,7 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 			r.startPage(now)
 			if !lightStarted && r.awake && r.dashboard {
 				r.c.start(lightRoot, now)
+				r.applyDefaults()
 				lightStarted = true
 				r.battery(now, true)
 			}

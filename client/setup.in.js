@@ -106,6 +106,9 @@
      const card=activeCard.host, connection=card.h?.connection;
      if (connection && connection!==observedConnection) {
        observedConnection=connection;
+       connection.addEventListener?.("reconnect-error",(_,code)=>{
+         if(observedConnection===connection && code===2)notify("wake-auth-rejected");
+       });
        connection.addEventListener?.("disconnected",()=>{
          if (observedConnection===connection) linkChanged("socket-down");
        });

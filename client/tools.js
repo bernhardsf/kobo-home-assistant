@@ -94,7 +94,11 @@
      '<span id="'+value+'"></span><svg width="18" height="12" viewBox="0 0 18 12"><path d="M2 2l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button></div>'+
      '<div class="times" id="'+options+'" hidden></div>';
    root.innerHTML='<style>'+
-     '.panel{padding:12px}label{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:650}'+
+     '#modes{display:flex;gap:3px;margin:6px 0}#modes button{flex:1;padding:0 3px;font-size:15px}#modes button:first-child{flex:1.5}'+
+     '#boost{justify-content:flex-start;border:0;width:100%;padding:0;font-size:15px}#boost:before{content:"";display:grid;place-items:center;border:2px solid;width:19px;height:19px}#boost[aria-checked=true]:before{content:"✓";color:white;background:#16201e;border-color:#16201e}'+
+     '#stats,#explain{font-size:14px;height:20px;line-height:20px}#power{border-bottom:1px solid #79817f;margin-bottom:9px}#power b{display:block}#locale button#language-label{width:100%;justify-content:space-between;padding:0 10px}#languages[hidden]{display:none}#languages{margin-bottom:0;gap:4px}#language-label{margin-bottom:4px}'+
+     'button:focus-visible{outline:2px solid currentColor;outline-offset:-5px}'+
+     '.panel{padding:10px 12px}label{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:650}'+
      '.buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-top:1px solid #79817f;padding-top:12px}'+
      'output{font-variant-numeric:tabular-nums}input{display:block;margin:2px 0 6px;width:100%;height:46px;accent-color:#16201e;touch-action:none;appearance:none;background:transparent}'+
      'input:focus{outline:none}input:focus-visible::-webkit-slider-thumb{outline:1px solid;outline-offset:2px}input::-webkit-slider-runnable-track{height:6px;background:#45514c;border-radius:0}input::-webkit-slider-thumb{appearance:none;width:26px;height:26px;margin-top:-10px;border:3px solid #16201e;background:white;border-radius:50%}'+
@@ -106,19 +110,22 @@
      '#languages button[aria-pressed=true]{position:relative;color:white;background:#000;border-color:#000}'+
      '#languages button[aria-pressed=true]::before{content:"";position:absolute;left:12px;top:calc(50% - 8px);width:6px;height:11px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}'+
      '#message{font-size:14px;margin:0 0 12px}button[aria-pressed=true],#done{color:white;background:#16201e;border-color:#16201e}'+
-     '#charge{border-bottom:1px solid #79817f;margin-bottom:10px;padding-bottom:6px}#charge header{display:flex;justify-content:space-between;align-items:center;font-weight:650}#history{display:block;width:100%;margin-top:7px;font:12px system-ui;fill:currentColor}#low{font-weight:bold}'+
+     '#charge{border-bottom:1px solid #79817f;margin-bottom:10px;padding-bottom:6px}#charge header{display:flex;justify-content:space-between;align-items:center;font-weight:650}#history{display:block;width:100%;margin-top:5px;font:12px system-ui;fill:currentColor}#low{font-weight:bold}'+
      '</style><div class="panel"><div id="charge"><header><span>Battery · 24 h</span><b id="percent"></b></header><span id="low" hidden>Charge your Kobo</span>'+
      '<svg id="history" viewBox="0 0 340 106" role="img" aria-label="'+tr('Battery · 24 h')+'">'+
      '<g text-anchor="end"><text x="32" y="11">100%</text><text x="32" y="49">50%</text><text x="32" y="87">0%</text></g>'+
      '<g stroke="#919998"><line x1="40" y1="7" x2="333" y2="7"/><line x1="40" y1="45" x2="333" y2="45" stroke-dasharray="3 4"/><line x1="40" y1="83" x2="333" y2="83"/></g>'+
      '<text x="40" y="102">−24 h</text><text text-anchor="middle" x="186" y="102">−12 h</text><text text-anchor="end" x="333" y="102">'+tr('Now')+'</text>'+
      '<path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="333" r="0"/></svg></div>'+
+     '<section id="power"><b>Power mode</b><div id="modes" role="group" aria-label="'+tr("Power mode")+'">'+
+     '<button data-code="P">Performance</button><button data-code="B">Balanced</button><button data-code="E">Eco</button></div>'+
+     '<div id="explain"></div><button id="boost" role="switch">Performance while charging</button></section>'+
      '<label for="light">Kobo brightness<output></output></label>'+
      '<input id="light" type="range" min="1" max="100" step="1">'+
      timerRow("timeout","Light off after","duration","times")+
      (v2?timerRow("sleep","Sleep after","sleep-duration","sleep-times"):"")+
-     '<div id="locale"><div id="language-label">Language</div>'+
-     '<div id="languages" role="group" aria-labelledby="language-label"></div></div><div id="message" role="status" hidden></div>'+
+     '<div id="locale"><button id="language-label" aria-expanded="false" aria-controls="languages">Language<span>'+koboLanguages[language]+' ▾</span></button>'+
+     '<div id="languages" hidden role="group" aria-labelledby="language-label"></div></div><div id="message" role="status" hidden></div>'+
      '<div class="buttons"><button id="refresh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4v7h-7M21 11a9 9 0 1 0-2 7"/></svg>Reload</button>'+
      '<button id="done">Done</button></div></div>';
    // The v2 build supplies the installed version. Leave older launchers unlabelled.
@@ -132,6 +139,12 @@
    // Only the companion supplies charge samples. Do not poll or repaint a
    // closed graph, and never join samples across a long sleep.
    const graph=root.querySelector('#history');
+   // Keep the timer controls at fixed coordinates as the options expand.
+   root.querySelector("#locale").before(root.querySelector("#power"));
+   dialog.setAttribute("autofocus","");
+   const stats=document.createElement('div');
+   stats.id="stats";
+   graph.after(stats);
    const meter=root.querySelector('#percent');
    const reminder=document.createElement('button');
    reminder.id='clara-low-charge';
@@ -153,7 +166,9 @@
    }
    if(v2)dialog.addEventListener("close",showReminder);
    function showCharge(){
-     const {At,Percent,Points,Charging}=reading;
+     const {At,Percent,Points,Charging,Rate}=reading;
+     stats.textContent=tr(Charging?"Charging":Number.isFinite(Rate)&&Rate>0&&Percent>0?"{0}%/h · about {1} h left":"Estimating battery life…")
+       .replace("{0}",Number(Rate).toFixed(1)).replace("{1}",Math.round(Percent/Rate));
      const available=Percent>=0;
      meter.textContent=available?(Charging?'⚡ ':'')+Percent+'%':tr('Unavailable');
      const hint=root.querySelector('#low');
@@ -185,8 +200,17 @@
      if(dialog.open)showCharge();
    });
    const list=root.querySelector('#languages');
+   const power=root.querySelector('#power'), boost=root.querySelector('#boost');
+   const languageButton=root.querySelector('#language-label');
+   function localePicker(open){
+     list.hidden=!open;
+     stats.hidden=open;
+     power.hidden=open;
+     languageButton.setAttribute('aria-expanded',String(open));
+   }
+   languageButton.onclick=()=>localePicker(list.hidden);
    let pendingLanguage=null;
-   for(const el of root.querySelectorAll('label,span,button,#language-label')){
+   for(const el of root.querySelectorAll('label,span,button,#power b')){
      for(const node of el.childNodes)if(node.nodeType===Node.TEXT_NODE)node.data=tr(node.data);
    }
    for(const [code,name] of Object.entries(koboLanguages)){
@@ -233,6 +257,8 @@
        root.querySelector('[aria-controls="'+options.id+'"]').setAttribute("aria-expanded",String(!options.hidden));
      }
      // Reuse the language area on v2 so both selectors stay in place.
+     localePicker(false);
+     power.hidden=!!active;
      root.querySelector(v2?'#locale':'#charge').hidden=!!active;
    }
    function timer(id,values){
@@ -271,6 +297,25 @@
      return {button,display,result};
    }
    const lightTimer=timer("timeout",choices);
+   let choice="B1";
+   const buttons=[...root.querySelectorAll('#modes button')];
+   function showPower(value){
+     if(!/^[PBE][01]$/.test(value?.choice))return;
+     choice=value.choice;
+     for(const b of buttons)b.setAttribute('aria-pressed',String(choice[0]===b.dataset.code));
+     boost.setAttribute('aria-checked',String(choice[1]==="1"));
+     const hints={P:"Live updates at full speed",B:"Stays live · Fewer checks after 30 s",E:"Pauses after 5 min · Tap to reconnect"};
+     root.querySelector('#explain').textContent=tr(value.active==="P"&&choice[0]!=="P"?"Performance active while charging":hints[choice[0]]);
+     if(choices.has(value.seconds))lightTimer.display(value.seconds);
+     message.hidden=value.saved!==false;
+     if(!message.hidden)message.textContent=tr("Couldn’t save power mode.");
+   }
+   function setPower(next){
+     if(dialog.open && kioskPage() && next!==choice)notify("power:"+next);
+   }
+   for(const b of buttons)b.onclick=()=>setPower(b.dataset.code+choice[1]);
+   boost.onclick=()=>setPower(choice[0]+(choice[1]==="1"?"0":"1"));
+   window.addEventListener('clara-power',e=>{if(dialog.open && kioskPage())showPower(e.detail)});
    const sleepTimer=v2?timer("sleep",sleepChoices):null;
    window.addEventListener("clara-timeout",e=>lightTimer.result(Math.abs(e.detail),e.detail>=0));
    if(sleepTimer)window.addEventListener("clara-sleep",e=>{
@@ -294,6 +339,7 @@
      if(!kioskPage() || !Number.isInteger(level) || !choices.has(seconds))return;
      expand(null);
      lightTimer.display(seconds);
+     showPower(e.detail.power||{choice:"B1",active:"B"});
      if(sleepTimer){
        sleepTimer.display(sleep);
        sleepTimer.button.disabled=!sleepChoices.has(sleep);

@@ -224,6 +224,28 @@ with sync_playwright() as browser:
                 points=[dict(x=x/2,y=(y-90)/2,id=1)]
             cdp.send("Input.dispatchTouchEvent",dict(type=kind,touchPoints=points))
         assert before!=control.input_value(),(control,before,y)
+    assert dialog.locator('[data-code=B]').get_attribute('aria-pressed')=='true'
+    dialog.locator('[data-code=E]').tap()
+    assert page.evaluate('ops.at(-1)==="NONCE:power:E1"')
+    page.evaluate("fire('power',{choice:'E1',active:'P',seconds:30,saved:true})")
+    assert 'charging' in dialog.locator('#explain').inner_text()
+    dialog.locator('#boost').tap()
+    assert page.evaluate('ops.at(-1)==="NONCE:power:E0"')
+    page.evaluate("fire('power',{choice:'E0',active:'E',seconds:15,saved:true})")
+    assert dialog.locator('#duration').inner_text()=='15 seconds'
+    assert dialog.locator('#boost').get_attribute("aria-checked")=="false"
+    dialog.locator('[data-code=P]').tap()
+    assert page.evaluate('ops.at(-1)==="NONCE:power:P0"')
+    page.evaluate("fire('power',{choice:'E0',active:'E',seconds:15,saved:false})")
+    assert dialog.locator('#message').is_visible()
+    assert dialog.locator('[data-code=E]').get_attribute('aria-pressed')=='true'
+    page.evaluate("fire('power',{choice:'B1',active:'B',seconds:15,saved:true})")
+    page.evaluate("fire('battery',{At:1800000000,Percent:52,Charging:false,Rate:4})")
+    assert '13 h left' in dialog.locator('#stats').inner_text()
+    dialog.locator('#language-label').tap()
+    assert dialog.locator('#languages button').count()==6 and dialog.locator('#languages').is_visible()
+    assert dialog.evaluate('d=>d.scrollHeight<=d.clientHeight')
+    dialog.locator('#language-label').tap()
     drag(dialog.locator('#light'))
     assert page.evaluate('ops.at(-1).startsWith("NONCE:light:") && !commands.length')
     dialog.locator('#done').tap()

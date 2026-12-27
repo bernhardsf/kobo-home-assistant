@@ -73,6 +73,12 @@ int main(int argc,char **argv){
         assert(settings.pixelColor(72,y-1).lightness()<210);
     }
     tap(655,48);auto battery=snap("brightness");
+    tap(864,1070);
+    assert(preference(folder+"settings/power-mode")=="E1");
+    tap(800,1190);
+    assert(preference(folder+"settings/power-mode")=="E0");
+    tap(800,1190);tap(525,1070);
+    assert(preference(folder+"settings/power-mode")=="B1");
     tap(490,1328);assert(body(snap("after-brightness"))==body(settings));
     tap(935,48);assert(body(snap("battery"))==body(battery));tap(100,164);
     tap(970,455);snap("connection");tap(100,164);

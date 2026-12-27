@@ -13,6 +13,9 @@ namespace Trial {
 static_assert(WIDTH==widthPx && BAR==bar);
 static_assert(sizeof(bar_codes)/sizeof(*bar_codes)==sizeof(codes)/sizeof(*codes));
 
+inline bool Panel::onCharger(){
+    return battery_read("/sys/class/power_supply").charging;
+}
 inline bool Panel::readerRoute(){
 #ifdef __linux__
     return wifi_connected("/proc/net/route","/sys/class/net");
@@ -58,6 +61,28 @@ inline void Panel::paintEvent(QPaintEvent *event){
     waitingWifi=QRect();
     title({strip.bits(),int(strip.bytesPerLine()),1},state.frame?state.tab:-1,{charge,charging},paintedRoute);
     p.drawImage(0,0,strip);
+    const auto badge=[&](int x){
+        p.save();
+        p.setPen(QPen(Qt::black,2));
+        p.setBrush(Qt::white);
+        p.drawRect(x,27,34,34);
+        text({x,25,35,38},QString(QChar::fromLatin1(policy.active(charging))),26,true);
+        p.restore();
+    };
+    if(!authorizing()){
+        // Keep all tab and close coordinates. Fit the status indicators
+        // inside the existing 218 px battery target.
+        p.fillRect(TABS,0,218,88,Qt::white);
+        badge(TABS+5);
+        p.drawImage(QRect(TABS+41,16,48,56),strip,QRect(TABS,16,WIFI,56));
+        p.drawImage(QRect(TABS+89,16,129,56),strip,QRect(METER_X,16,METER,56));
+    }
+    if(resting){
+        p.fillRect(0,0,TABS,88,Qt::black);
+        p.setPen(Qt::white);
+        text({0,0,TABS,88},"Eco · Paused · Tap to reconnect",31,true);
+        return;
+    }
     if(!canRetry() && (state.accepts() || state.phase==Session::Paused || wakeCheck.isActive())){
         if(authorizing()){
             p.fillRect(0,0,968,88,Qt::white);
@@ -74,6 +99,7 @@ inline void Panel::paintEvent(QPaintEvent *event){
         p.fillRect(0,0,TABS,BAR-2,Qt::white);
         if(canRetry()){
             p.fillRect(680,0,WIDTH-EXIT_SIZE-680,BAR-2,Qt::white);
+            badge(637);
             p.drawImage(QRect(680,16,WIFI,56),strip,QRect(TABS,16,WIFI,56));
             p.fillRect(744,9,207,70,Qt::black);
             p.setPen(Qt::white);
@@ -86,12 +112,14 @@ inline void Panel::paintEvent(QPaintEvent *event){
     if(canRetry()){
         const char *label=state.phase==Session::Failed?"Kobo v2 paused":
             state.reply?"Waiting for display":!paintedRoute?"Waiting for Wi-Fi":"Waiting for Home Assistant";
-        text({0,0,710,bar-2},QString::fromUtf8(label),34,true,state.phase==Session::Failed?nullptr:&strip);
+        badge(12);
+        text({64,0,650,bar-2},QString::fromUtf8(label),34,true,state.phase==Session::Failed?nullptr:&strip);
         p.fillRect(744,9,207,70,Qt::black);
         p.setPen(Qt::white);
         text({744,9,207,70},"Retry",32,true);
     }else{
-        text({15,0,945,bar-2},QString::fromUtf8(state.frame?returning[language]:opening[language]),32,true,&strip);
+        badge(12);
+        text({64,0,890,bar-2},QString::fromUtf8(state.frame?returning[language]:opening[language]),32,true,&strip);
     }
 }
 }

@@ -29,15 +29,30 @@ type grant struct {
 	file       string
 	client     *http.Client
 	cached     token
-	validUntil time.Time
+	issued     time.Time
+	wallIssue  time.Time
+	reused     bool
 }
 
 func (g *grant) request(revoke, force bool) (token, bool) {
-	if !force && !revoke && time.Now().Before(g.validUntil) {
-		temp := g.cached
-		temp.Lifetime = int(time.Until(g.validUntil).Seconds()) + 60
-		return temp, true
+	// Linux monotonic time excludes suspend. A token ages on the server
+	// throughout sleep. Never extend its lifetime if either clock changes.
+	now := time.Now()
+	g.reused = false
+	if !force && !revoke && g.cached.Access != "" {
+		elapsed := now.Sub(g.issued)
+		wall := now.Round(0).Sub(g.wallIssue)
+		age := max(elapsed, wall)
+		remaining := g.cached.Lifetime - int(age/time.Second) - 1
+		if wall >= 0 && elapsed >= 0 && remaining > 60 {
+			temp := g.cached
+			temp.Lifetime = remaining
+			g.reused = true
+			return temp, true
+		}
 	}
+	// A failed forced refresh must not resurrect a rejected credential.
+	g.cached = token{}
 	raw, err := g.secret()
 	if err != nil || len(raw) == 0 || len(raw) > 16384 {
 		return token{}, false
@@ -68,8 +83,6 @@ func (g *grant) request(revoke, force bool) (token, bool) {
 		return token{}, false
 	}
 	if revoke {
-		g.cached = token{}
-		g.validUntil = time.Time{}
 		return token{}, os.Remove(g.file) == nil
 	}
 	var t token
@@ -77,7 +90,7 @@ func (g *grant) request(revoke, force bool) (token, bool) {
 		return token{}, false
 	}
 	g.cached = t
-	g.validUntil = time.Now().Add(time.Duration(t.Lifetime-60) * time.Second)
+	g.issued, g.wallIssue = now, now.Round(0)
 	return t, true
 }
 
@@ -302,12 +315,19 @@ func (b *bridge) event(m msg) {
 			b.updates <- "views " + raw
 			return
 		}
+		if raw, ok := strings.CutPrefix(payload, b.nonce+":power:"); ok && validPower(raw) {
+			b.updates <- "power-set " + raw
+			return
+		}
 		if raw, ok := strings.CutPrefix(payload, b.nonce+":sleep:"); ok && sleepDelay(raw) >= 0 {
 			b.updates <- "sleep-set " + raw
 			return
 		}
 		// Only these fixed labels can enter the reader's session log.
 		switch payload {
+		case b.nonce + ":wake-auth-rejected":
+			b.note("wake auth rejected")
+			return
 		case b.nonce + ":wake-socket-retry":
 			b.note("wake-socket-retry")
 			return
@@ -363,7 +383,11 @@ func (b *bridge) event(m msg) {
 	} else if ok {
 		j, _ := json.Marshal(t)
 		callback = "window.externalAuthSetToken(true," + string(j) + ")"
-		b.note("short-lived session issued")
+		if b.grant.reused {
+			b.note("cached session reused")
+		} else {
+			b.note("session refreshed")
+		}
 	} else {
 		b.note("session request unavailable")
 		b.updates <- "unavailable"

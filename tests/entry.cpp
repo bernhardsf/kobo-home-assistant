@@ -51,5 +51,20 @@ int main(int argc,char**argv){
         wait(350);
         assert(!Trial::Panel::current() && home->isVisible());
     }
+    assert(Trial::persist(Trial::trial+"settings/power-mode","E1"));
+    tap(home,401,684);
+    wait(3000);
+    auto panel=window.findChild<QWidget*>("vineaV2");
+    assert(panel && Trial::read(Trial::trial+"session.log").contains("eco idle"));
+    tap(panel,406,501);
+    wait(400);
+    const auto log=Trial::read(Trial::trial+"session.log");
+    assert(log.contains("eco resume") && log.count("verified")==2);
+    const auto events=Trial::read(Trial::trial+"events");
+    assert(events.contains("pace quiet") && events.contains("eco-idle") && events.contains("pace fast"));
+    assert(!events.contains("down 406"));
+    tap(panel,406,501);
+    assert(Trial::read(Trial::trial+"events").contains("down 406 411"));
+    tap(panel,1022,45);
     puts("Native launcher, stock Home, menu script, reopen and close passed without a v1 installation.");
 }

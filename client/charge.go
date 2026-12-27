@@ -30,7 +30,31 @@ func gauge(root string) (int, bool) {
 	return -1, false
 }
 
+// A session estimate uses contiguous discharge in one mode. Never infer a
+// discharge rate across charging, suspend, clock jumps or a missing sample.
+type drainTrend struct {
+	first, last       int64
+	initial, previous int
+}
+
+func (d *drainTrend) sample(now int64, percent int, charging bool) float64 {
+	if charging || percent < 0 {
+		*d = drainTrend{}
+		return 0
+	}
+	if d.first == 0 || now < d.last || now-d.last > 150 || percent > d.previous {
+		*d = drainTrend{now, now, percent, percent}
+		return 0
+	}
+	d.last, d.previous = now, percent
+	if now-d.first < 1800 || d.initial-percent < 2 {
+		return 0
+	}
+	return float64(d.initial-percent) * 3600 / float64(now-d.first)
+}
+
 type chargeLog struct {
+	trend   drainTrend
 	path    string
 	checked int64
 	points  [][2]int64
@@ -71,10 +95,11 @@ func (h *chargeLog) sample(root string, now int64, force bool) string {
 		writePreference(h.path, string(raw))
 	}
 	payload, _ := json.Marshal(struct {
+		Rate     float64
 		At       int64
 		Percent  int
 		Charging bool
 		Points   [][2]int64
-	}{now, pct, charging, h.points})
+	}{h.trend.sample(now, pct, charging), now, pct, charging, h.points})
 	return string(payload)
 }

@@ -36,7 +36,7 @@ def source_id():
     h.update(catalog.javascript().encode())
     return h.hexdigest()
 
-def version(bump=False):
+def version(bump=False,minor_release=False):
     path=HERE/'versions.json'
     releases=json.loads(path.read_text()) if path.exists() else {}
     latest=next(reversed(releases),'2.0.0')
@@ -46,7 +46,7 @@ def version(bump=False):
     if not bump:
         raise SystemExit('Kobo code changed. Run build.py --bump to record the next version.')
     major,minor,patch=map(int,latest.split('.'))
-    new=f'{major}.{minor}.{patch+1}'
+    new=f'{major}.{minor+1}.0' if minor_release else f'{major}.{minor}.{patch+1}'
     releases[new]=fingerprint
     path.write_text(json.dumps(releases,indent=2)+'\n')
     return new
@@ -125,8 +125,10 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--out',type=Path,default=DEFAULT/'package')
     parser.add_argument('--bump',action='store_true',help='Increment the patch version only for changed runtime inputs')
+    parser.add_argument('--minor',action='store_true',help='Start a new minor release with --bump')
     args=parser.parse_args()
+    if args.minor and not args.bump:parser.error('--minor requires --bump')
     if args.bump:
-        print('Kobo v'+version(bump=True))
+        print('Kobo v'+version(bump=True,minor_release=args.minor))
     with tempfile.TemporaryDirectory() as job:
         build(Path(job),args.out.resolve())

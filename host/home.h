@@ -128,7 +128,7 @@ class Home final : public QWidget {
     void toggle(int y,QString title,QString key,bool fallback=true){
         hit({60,y,952,115},"toggle:"+key);
         text({60,y,850,115},title,40);
-        const bool on=key=="includeViews"?draft.value(key).toBool():config.option(key,fallback);
+        const bool on=key=="chargeBoost"?powerPolicy().boost():key=="includeViews"?draft.value(key).toBool():config.option(key,fallback);
         pen->setPen(QPen(ink,3));pen->setBrush(on?ink:paper);drawControlFrame(*pen,QRect(948,y+27,57,57));
         if(on)icon({954,y+33,45,45},"check",true);
         line(y+114);
@@ -141,7 +141,9 @@ class Home final : public QWidget {
         icon({740,24,48,48},connected?"wifi":"offline");icon({824,24,48,48},"battery");
         text({880,0,145,96},(charging?"+ ":"")+ (batteryPct>=0?QString::number(batteryPct)+"%":QString("—")),35);
         if(page=="home"||page=="settings"){
-            icon({632,24,48,48},"sun");
+            pen->setPen(QPen(ink,2));pen->setBrush(paper);
+            pen->drawRect(634,26,44,44);
+            text({634,25,45,46},QString(QChar::fromLatin1(powerPolicy().active(charging))),31,true,Qt::AlignCenter);
             hit({602,0,108,96},"battery");
             hit({806,0,260,96},"battery");
         }
@@ -264,16 +266,28 @@ class Home final : public QWidget {
         pen->fillRect(75,y+36,922*value/100,18,ink);
         pen->setPen(QPen(ink,4));pen->setBrush(paper);pen->drawEllipse(QPoint(75+922*value/100,y+45),25,25);
     }
+    PowerPolicy powerPolicy()const{return PowerPolicy(config.root+"settings/power-mode");}
+    int lightDefault()const{return powerPolicy().active(charging)=='P'?30:15;}
+    int lightSeconds()const{
+        const int n=config.pref("front-light-seconds","").toInt();
+        return n>0?n:lightDefault();
+    }
     void options(){
         if(page=="display"||page=="battery"){
             heading(page=="battery"?"Battery":"Display",page=="battery"?batteryReturn:"settings");
             text({60,277,700,85},"Brightness",41,true);
             text({760,277,250,85},config.pref("front-light-level","15")+"%",41,true,Qt::AlignVCenter|Qt::AlignRight);
             slider(382,qBound(1,config.pref("front-light-level","15").toInt(),100),"brightness");
-            row(535,"Light off after",delay(config.pref("front-light-seconds","30").toInt()),"choose:front-light-seconds");
+            row(535,"Light off after",delay(lightSeconds()),"choose:front-light-seconds");
             row(696,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds");
             row(866,"Screen redraw",config.value("refresh","Changes"),"choose:refresh");
-            note(1013,"Brightness applies when you open the dashboard. Battery and Display share the same settings.");
+            const auto power=powerPolicy();
+            const QStringList modes{"Performance","Balanced","Eco"};
+            for(int i=0;i<3;i++){
+                const auto code=QString("PBE").mid(i,1);
+                button({60+i*319,1030,314,96},modes[i],"profile:"+code,power.choice.left(1)==code.toLatin1());
+            }
+            toggle(1135,"Use Performance while charging","chargeBoost");
         }else if(page=="sleep"){
             heading("Sleep & power");
             row(280,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds");

@@ -21,9 +21,10 @@ static void compareHeader(const QImage &screen,int tab){
     QImage reference(WIDTH,BAR,QImage::Format_Grayscale8);
     bar_language=0;
     title({reference.bits(),int(reference.bytesPerLine()),1},tab,{56,0},1);
-    // Keep the entire strip identical, including the space below Wi-Fi.
+    // Only the status area changes. Preserve every tab and exit pixel.
     for(int y=0;y<BAR;++y)for(int x=0;x<WIDTH;++x)
-        assert(screen.pixel(x,y)==reference.pixel(x,y));
+        if(x<TABS || x>=WIDTH-EXIT_SIZE)assert(screen.pixel(x,y)==reference.pixel(x,y));
+    assert(screen.pixelColor(TABS+5,38).lightness()<128);
     const auto preview=qEnvironmentVariable("KOBO_HEADER_PREVIEW");
     if(!preview.isEmpty() && tab==1){
         assert(screen.copy(0,0,WIDTH,BAR).save(preview));
@@ -77,6 +78,20 @@ static void checkLogHistory(){
 int main(int argc,char **argv){
     QApplication app(argc,argv);
     checkLogHistory();
+    {
+        QTemporaryDir dir;
+        PowerPolicy mode(dir.filePath("power-mode"));
+        assert(mode.choice=="B1" && mode.active(true)=='P');
+        assert(mode.pace(false,29999)==PowerPolicy::Fast);
+        assert(mode.pace(false,30000)==PowerPolicy::Quiet);
+        assert(mode.pace(false,600000)==PowerPolicy::Quiet);
+        assert(mode.save("E1") && mode.pace(true,300000)==PowerPolicy::Fast);
+        assert(mode.pace(false,299999)==PowerPolicy::Quiet);
+        assert(mode.pace(false,300000)==PowerPolicy::Rest);
+        assert(mode.save("E0") && mode.pace(true,300000)==PowerPolicy::Rest);
+        assert(!mode.save("X0") && PowerPolicy(mode.path).choice=="E0");
+        assert(mode.save("P0") && mode.pace(false,600000)==PowerPolicy::Fast);
+    }
     QWidget root;
     root.resize(1072,1448);
     // The real Welcome lives inside Nickel's HomePageView.
@@ -300,7 +315,7 @@ int main(int argc,char **argv){
     panel=next.findChild<QWidget*>("vineaV2");
     for(int i=0;i<60 && read("events").count("started")<2;++i)wait(50);
     wait(150);
-    auto retryButton=[&](){return next.grab().toImage().pixelColor(755,30)==QColor(Qt::black);};
+    auto retryButton=[&](){return next.grab().toImage().pixelColor(755,14)==QColor(Qt::black);};
     assert(!retryButton());
     tap(panel,820,45);
     for(int i=0;i<60 && !retryButton();++i)wait(50);

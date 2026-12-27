@@ -7,6 +7,9 @@ const invalidate=signal=>{pending=null;notify(signal)};
 function watchSocket(connection){
   if(socket===connection)return;
   socket=connection;
+  connection.addEventListener?.("reconnect-error",(_,code)=>{
+    if(socket===connection && code===2)notify("wake-auth-rejected");
+  });
   for(const [name,label] of [["ready","socket-ready"],["disconnected","socket-down"]]){
     connection.addEventListener?.(name,()=>{if(socket===connection)invalidate(label)});
   }
