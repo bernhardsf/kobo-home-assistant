@@ -11,7 +11,7 @@
 ## 📦 1. Prepare the reader
 
 - Join Wi-Fi. If needed, install [NickelMenu for Qt 6](https://github.com/nicoverbruggen/NickelMenu/releases) by placing its `Kobo.tgz` in `.kobo/`. Eject and let it finish. Then extract [kobrowser-kobo-0.1.0.zip](https://github.com/avoloshko/KOBrowser/releases/tag/v0.1.0) to the Kobo drive root. Verify browser touch and exit.
-- **Installer ZIP** · Check [Releases](https://github.com/bernhardsf/kobo-home-assistant/releases) for a matching build. If v2.2.9 is unavailable, [build from source](#build-from-source). For a packaged release, put the installer ZIP and its `SHA256SUMS` in the same folder. Run `shasum -a 256 -c SHA256SUMS` there. After you see **OK**, unzip on your computer. If you downloaded the source archive instead, [build the installer](#build-from-source) first.
+- **Installer ZIP** · Download `Kobo-Home-Assistant-v2.2.9.zip` and `SHA256SUMS` from the [v2.2.9 release](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.9). Save both in one folder and run `shasum -a 256 -c SHA256SUMS` there. Unzip after you see **OK**. If you downloaded the source archive, [build the installer](#build-from-source) first.
 - Close the dashboard with **×**. Connect USB, tap **Connect** and confirm the volume is `/Volumes/KOBOeReader`.
 
 ## 🔌 2. Install from Terminal
@@ -27,7 +27,7 @@ Resolve any mismatch before continuing. Once the check passes, choose **one** co
 | Starting point | Command |
 | --- | --- |
 | First install or reinstall after removal | `python3 -B native.py fresh` |
-| Upgrade from v2.2.8 with both ZIPs extracted side by side | `python3 -B native.py patch --previous "../Kobo-Home-Assistant-v2.2.8/build/v2.2.8/release"` |
+| Upgrade from v2.2.6 with both ZIPs extracted side by side | `python3 -B native.py patch --previous "../Kobo-Home-Assistant-v2.2.6/build/v2.2.6/release"` |
 | Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.8 in another folder | `python3 -B native.py patch --previous "/path/to/old/release"` |
 
 Use the exact package that installed your current version. Keep both packages for rollback.

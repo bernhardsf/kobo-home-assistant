@@ -6,7 +6,7 @@
 
 Turn a Kobo Clara Colour into a touch dashboard for Home Assistant. Dim a lamp, start a scene or check energy use. A short press puts the reader to sleep. Press again to return to the same tab. Choose **Kobo Home** to read a book.
 
-**[Install v2.2.9](docs/reader.md)** · [Backup and restore](docs/reader.md#preferences) · [Tabs and sleep pictures](docs/settings.md)
+**[Download v2.2.9](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.9)** · [Install](docs/reader.md) · [Backup and restore](docs/reader.md#preferences) · [Tabs and sleep pictures](docs/settings.md)
 
 <p align="center">
   <img src="docs/images/home.png" width="32%" alt="Open Home Assistant or return to Kobo Home">
