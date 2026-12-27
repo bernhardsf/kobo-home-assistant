@@ -13,7 +13,7 @@
             connected=linkUp;available=false;
             if(connected&&config.linked()&&config.mode()!="demo"&&page=="home")probe(true);
             update();
-        }else update(0,0,width(),qMax(90,height()/12));
+        }else updateCanvas({0,0,canvasWidth,120});
     }
     void go(QString next){
         if(next=="sleep")gallery.scan(config.root);
@@ -71,7 +71,11 @@
     }
     void touch(QPoint pt,bool down){
         if(width()<1||height()<1||!isVisible()||Panel::current())return;
-        pt=QPoint(pt.x()*1072/width(),pt.y()*1448/height());
+        const QPointF local=canvasTransform().inverted().map(QPointF(pt));
+        if(local.x()<0 || local.y()<0 || local.x()>=canvasWidth || local.y()>=canvasHeight){
+            pressed.clear();return;
+        }
+        pt=QPoint(int(local.x()),int(local.y()));
         QString a;
         for(const auto &t:targets)if(t.rect.contains(pt))a=t.action;
         if(page=="edit"&&pt.y()>=985)a="key";
@@ -81,7 +85,7 @@
         if(a=="battery"&&page!="home"&&page!="settings")return;
         notice.clear();
         act(a,pt);
-        if(a=="key")update(0,height()/6,width(),height()*5/6);
+        if(a=="key")updateCanvas({0,240,canvasWidth,canvasHeight-240});
         else update();
     }
     void applyEdit(){

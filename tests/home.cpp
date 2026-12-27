@@ -99,6 +99,32 @@ int main(int argc,char **argv){
     assert(persist(folder+"session-"+QString(32,'a'),"fixture"));
     home=new Home(&root,folder);wait();
     assert(home->autoOpen());const auto linked=snap("home");
+    // Simulate Nickel's bottom navigation and a narrower portrait host.
+    // The dark open button must keep equal scales, with tappable edges
+    // that agree with the paint, even after restoring the full display.
+    for(const QSize size:{QSize(1072,1336),QSize(940,1448)}){
+        root.resize(size);home->setGeometry(root.rect());wait();
+        const auto fitted=snap(size.width()==1072?"home-short":"home-narrow");
+        const auto scale=qMin(size.width()/1072.,size.height()/1448.);
+        const auto dx=(size.width()-1072*scale)/2,dy=(size.height()-1448*scale)/2;
+        const int left=qRound(dx+60*scale),mid=qRound(dy+684*scale);
+        assert(fitted.pixelColor(left-5,mid).lightness()>240);
+        assert(fitted.pixelColor(left+5,mid).lightness()<100);
+        assert(fitted.pixelColor(size.width()-left-5,mid).lightness()<100);
+        assert(fitted.pixelColor(size.width()-left+5,mid).lightness()>240);
+        // The previous independent X/Y mapping would open Settings here.
+        const int row=qRound(dy+834*scale);
+        if(size.width()==1072){
+            tap(left-10,row);
+            assert(body(root.grab().toImage())==body(fitted));
+        }
+        tap(left+5,row);
+        assert(body(root.grab().toImage())!=body(fitted));
+        tap(qRound(dx+100*scale),qRound(dy+164*scale));
+        assert(body(root.grab().toImage())==body(fitted));
+    }
+    root.resize(1072,1448);home->setGeometry(root.rect());wait();
+    assert(body(root.grab().toImage())==body(linked));
     tap(935,1200);assert(body(snap("power"))!=body(linked));
     tap(500,1146);assert(body(snap("cancel-power"))==body(linked));
     tap(200,956);assert(body(snap("launched-demo"))==body(rooms));

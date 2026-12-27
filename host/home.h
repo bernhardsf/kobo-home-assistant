@@ -355,13 +355,28 @@ class Home final : public QWidget {
         full(931,power?"Power off":reset?"Reset":http?"Continue on this network":"Sign out",power?"shutdown":reset?"defaults":http?"authorize":"revoke",true);
         full(1082,"Cancel",power?"home":reset?"system":"connect");
     }
+    // Nickel can reserve part of HomePageView for its own navigation.
+    // Use the same centered canvas for painting, hit tests and partial updates.
+    static constexpr int canvasWidth=1072,canvasHeight=1448;
+    QTransform canvasTransform() const {
+        const qreal scale=qMin(qreal(width())/canvasWidth,qreal(height())/canvasHeight);
+        return QTransform(scale,0,0,scale,(width()-canvasWidth*scale)/2,
+                          (height()-canvasHeight*scale)/2);
+    }
+    void updateCanvas(QRect area){
+        update(canvasTransform().mapRect(QRectF(area)).toAlignedRect());
+    }
     #include "gallery.inc"
     #include "demo.inc"
     #include "actions.inc"
 protected:
     void paintEvent(QPaintEvent*)override{
-        QPainter p(this);pen=&p;p.scale(width()/1072.,height()/1448.);p.setRenderHint(QPainter::Antialiasing);
-        p.fillRect(0,0,1072,1448,paper);targets.clear();top();
+        QPainter p(this);pen=&p;
+        p.fillRect(rect(),paper);
+        p.setWorldTransform(canvasTransform());
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        targets.clear();top();
         if(page=="home")welcome();
         else if(page=="settings")overview();
         else if(page=="gallery"||page=="art-help")artwork();

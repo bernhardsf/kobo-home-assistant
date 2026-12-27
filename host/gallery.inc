@@ -44,7 +44,7 @@
             auto image=gallery.thumbnail(i);
             if(image.isNull())failed.insert(i);
             else{thumbs.insert(i,image);checked.insert(i);}
-            update(QTransform::fromScale(width()/1072.,height()/1448.).mapRect(tile(i-artStart())));
+            updateCanvas(tile(i-artStart()));
             artTimer.start(10);
             return;
         }
