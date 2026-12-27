@@ -153,6 +153,35 @@ input[type=range]{width:100%;accent-color:var(--ink);height:86px}
 .square #frame,.square #screen{border-radius:0}
 .square aside button{border-radius:2px}
 .square #screen :is(.picker,.add,.more-links,.back,.block,.btn,.lamp,.check,input:not([type=range]),select){border-radius:4px}
+#screen .views .custom-link,.more-links button{display:flex;gap:12px;align-items:center}
+#screen .views .custom-link{justify-content:center;padding:12px 9px;font-size:31px}
+#screen .tab-strip .i{height:39px;width:39px}
+.more-links .group{display:block;background:var(--soft);padding:18px 30px;font-weight:650;font-size:29px;border-bottom:2px solid var(--rule)}
+.more-links button span{min-width:0}
+.tab-tools{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px}
+.tab-tools .btn{min-height:98px;font-size:34px;gap:14px}
+#screen .tab-tools svg.i{height:40px;width:40px}
+.tab-empty{padding:45px 26px;text-align:center;border:3px dashed var(--rule);background:var(--soft)}
+.tab-empty p{margin-top:10px}
+.tab-config .nav-row{margin-top:12px;margin-bottom:18px}
+.tab-config .help-header{margin:16px 0 22px;font-size:31px}
+.tab-config .field{margin:0 0 8px;gap:10px}
+.tab-config .line{min-height:114px}
+.tab-config .line b{font-size:36px}
+.tab-config .line small{font-size:29px}
+.more-links,.tab-config .more-links{max-height:650px}
+.more-links .menu-nav{display:flex;align-items:center;justify-content:space-between;border-top:3px solid var(--ink);font-size:31px}
+.more-links .menu-nav button{width:145px;min-height:96px;justify-content:center}
+.more-links .menu-nav button:first-child{transform:scaleX(-1)}
+.more-links .group{padding:13px 30px}
+.more-links .menu-item{height:108px;white-space:nowrap}
+.menu-item span{overflow:hidden;text-overflow:ellipsis}
+.icon-field{align-items:center;display:flex;gap:20px}
+.icon-field select{flex:1}
+.edit-fields .field{margin-bottom:22px;gap:10px}
+#screen .edit-fields select{font-size:34px;padding:8px 16px}
+#screen .edit-fields .grid{grid-template-columns:1fr 1.1fr;gap:28px}
+#screen .edit-fields label{min-width:0}
 </style>
 </head>
 <body>
@@ -243,10 +272,18 @@ input[type=range]{width:100%;accent-color:var(--ink);height:86px}
 </g>
 </svg>
 </template>
+<script type="application/json" id="initial-tabs"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
 const iconPaths={
+ "floor-plan":"M3 3h18v18H3zM11 3v6m0 4v8M3 12h5m7 0h6",
+ scenes:"M10 4c0 5-3 8-8 9 5 1 8 4 8 9 1-5 4-8 9-9-5-1-8-4-9-9ZM19 2v6m-3-3h6",
+ car:"M3 17v-6l3-7h12l3 7v6H3zM3 11h18M5 17v3m14-3v3M6 14h2m8 0h2",
+ energy:"M14 2 4 14h7l-1 8 10-12h-7z",
+ climate:"M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v9",
+ upload:"M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6",
+ download:"M12 3v13m-5-5 5 5 5-5M3 17v4h18v-4",
  edit:"M14 5l5 5M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Z",
  link:"M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
  home:"M3 10 12 3l9 7v11h-6v-7H9v7H3z",
@@ -277,21 +314,28 @@ const mark=$("#mark").innerHTML;
 const hero=()=>`<div class="hero">${$("#landscape").innerHTML}</div>`;
 const screens={welcome:"First-time setup",home:"Connected Home",settings:"Settings",connect:"Connection & sign-in",dashboard:"Dashboard & tabs"};
 const categories=[
- ["connect","server","Home Assistant"],["dashboard","grid","Dashboard"],["display","sun","Display"],
+ ["connect","server","Home Assistant"],["dashboard","grid","Dashboard & tabs"],["display","sun","Display"],
  ["sleep","moon","Sleep & power"],["language","globe","Language"],
  ["startup","power","Startup"],["system","info","System"]
 ];
-const defaultLinks=()=>[
- {name:"Floor plan",path:"/kobo-panel/home"},
- {name:"Scenes",path:"/kobo-panel/scenes"},
- {name:"Tesla",path:"/kobo-panel/tesla"}
-];
-const visibleTabs=3;
+const tabIcons={home:"Home","floor-plan":"Floor plan",scenes:"Scenes",car:"Car",light:"Light",
+ energy:"Energy",climate:"Climate",grid:"Grid",sun:"Sun",moon:"Moon",link:"Link",none:"No icon"};
+const tabIcon=t=>t.icon==="none"?"":icon(t.icon||"link");
+const visibleTabs=3, maxTabs=64;
+// Simulated views for the current account. No credentials or network requests.
+const sampleViews=[
+ ["Overview","/lovelace/home","home"],["Lighting","/lovelace/lights","light"],
+ ["Energy","/energy","energy"],["Climate","/lovelace/climate","climate"],
+ ["Security","/lovelace/security","grid"],["Garden","/lovelace/garden","sun"],
+ ["Night mode","/lovelace/night","moon"],["Garage","/lovelace/garage","car"]
+].map(([name,path,icon])=>({name,path,icon}));
+const additionalViews=cfg=>cfg.includeViews?sampleViews.filter(v=>!cfg.tabs.some(t=>t.path===v.path)):[];
+const destinations=cfg=>cfg.tabs.concat(additionalViews(cfg));
 let edit=null, currentTab=0, previewing=false;
 const sample="https://homeassistant.local:8123";
 const presets=["Morning","Evening","Reading","Movie"];
 const lamps=["Sofa","Bookshelf","Island","Dining table","Bedside","Wardrobe","Mirror","Shower"];
-const fresh=()=>({wifi:true,server:"",url:sample,path:"/dashboard-home/overview",mode:"Standard",tabs:defaultLinks(),first:0,
+const fresh=()=>({wifi:true,server:"",url:sample,path:"/dashboard-home/overview",mode:"Standard",tabs:[],first:0,includeViews:false,
  brightness:31,timeout:"15 seconds",sleep:"10 minutes",wake:true,boot:true,language:"English",zone:"Local time",
  flash:"On view changes",warning:true,lights:[1,1,0,0,0,0,1,0],temp:21,scene:""});
 let serverUp=true;
@@ -379,24 +423,48 @@ function destination(input){
  try{
    const url=new URL(raw,base);
    if(url.origin!==base||url.username||url.password||url.pathname.startsWith("//"))return null;
-   return url.pathname+url.search+url.hash;
+   const decoded=decodeURIComponent(url.pathname);
+   if(/^\/(?:api|auth|local|static)(?:\/|$)/i.test(decoded)||/[\\%\x00-\x1f]/.test(decoded)||
+      decoded.startsWith("//")||/%2f|%5c/i.test(url.pathname))return null;
+   for(const params of [url.searchParams,new URLSearchParams(url.hash.slice(1))])
+     for(const key of params.keys())if(/^(external_auth|access_token|refresh_token|token|authsig|password|code)$/i.test(key))return null;
+   const path=url.pathname+url.search+url.hash;
+   return path.length<=512?path:null;
  }catch{return null}
 }
 function targetError(){
- return "Use a path like /kobo-panel/home or a URL on "+(s.server||sample)+".";
+ return "Use a path like /lovelace/home or a URL on "+(s.server||sample)+".";
 }
 function choice(title,id,values,selected){
  return `<label class="field">${title}<select id="${id}">${values.map((x,i)=>`<option value="${i}" ${i===selected?"selected":""}>${esc(x)}</option>`).join("")}</select></label>`;
 }
-function tabStrip(tabs,editing=false){
- const action=editing?"edit-link":"goto-link";
- const item=(tab,i)=>`<button class="custom-link" title="${esc(tab.name)}" data-do="${action}/${i}" ${editing?"":`aria-pressed="${currentTab===i}"`}><span class="custom-label">${esc(tab.name)}</span></button>`;
- const extra=tabs.length>visibleTabs;
- const more=`<button class="overflow" data-do="more-links" aria-expanded="false" aria-controls="more-links" aria-label="More tabs" aria-pressed="${!editing&&currentTab>=visibleTabs}">
+function tabStrip(cfg,editing=false){
+ const {tabs}=cfg, action=editing?"edit-link":"goto-link", views=additionalViews(cfg);
+ const selected=i=>editing?"":`aria-pressed="${currentTab===i}"`;
+ const item=(tab,i)=>`<button class="custom-link" title="${esc(tab.name)}" data-do="${action}/${i}" ${selected(i)}>${tabIcon(tab)}<span class="custom-label">${esc(tab.name)}</span></button>`;
+ const extra=tabs.length>visibleTabs||views.length;
+ const more=`<button class="overflow" data-do="more-links" aria-expanded="false" aria-controls="more-links" aria-label="More tabs" aria-pressed="${!editing&&currentTab>=Math.min(visibleTabs,tabs.length)}">
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`;
  return `<div class="tab-strip"><div class="picker views">${tabs.slice(0,visibleTabs).map(item).join("")}${extra?more:""}</div>
-  ${extra?`<div class="more-links" id="more-links" hidden>${tabs.slice(visibleTabs).map((tab,i)=>
-    `<button data-do="${action}/${i+visibleTabs}" ${editing?"":`aria-pressed="${currentTab===i+visibleTabs}"`}>${esc(tab.name)}</button>`).join("")}</div>`:""}</div>`;
+  ${extra?'<div class="more-links" id="more-links" hidden></div>':""}</div>`;
+}
+function menuPage(requested){
+ const editing=screen==="dashboard", cfg=editing||previewing?draft:s;
+ const pages=[];
+ function group(title,tabs,start,key){
+   for(let i=0;i<tabs.length;i+=4)pages.push({title,rows:tabs.slice(i,i+4),start:start+i,key});
+ }
+ group("Custom tabs",cfg.tabs.slice(visibleTabs),visibleTabs,editing?"edit-link":"goto-link");
+ group("Home Assistant · Sample views",additionalViews(cfg),cfg.tabs.length,editing?"preview-view":"goto-link");
+ const active=editing?draft.first:currentTab;
+ const index=requested??Math.max(0,pages.findIndex(p=>active>=p.start&&active<p.start+p.rows.length));
+ const {title,rows,start,key}=pages[index];
+ const arrow=(step,text)=>`<button data-do="menu-page/${index+step}" aria-label="${text}" ${pages[index+step]?"":"disabled"}>${icon("next")}</button>`;
+ const list=$("#more-links");
+ list.innerHTML=`<span class="group">${title}</span>`+rows.map((t,i)=>
+   `<button class="menu-item" title="${esc(t.name)}" data-do="${key}/${start+i}" aria-pressed="${active===start+i}">${tabIcon(t)}<span>${esc(t.name)}</span></button>`).join("")+
+   (pages.length>1?`<div class="menu-nav">${arrow(-1,"Previous page")}<span>Page ${index+1} of ${pages.length}</span>${arrow(1,"Next page")}</div>`:"");
+ (list.querySelector('[aria-pressed=true]')||list.querySelector('button')).focus({preventScroll:true});
 }
 function moreLinks(open){
  const list=$("#more-links");
@@ -404,11 +472,7 @@ function moreLinks(open){
  const button=$(".overflow");
  list.hidden=!open;
  button.setAttribute("aria-expanded",String(open));
- if(open){
-   const target=list.querySelector('[aria-pressed=true]')||list.firstElementChild;
-   list.scrollTop=target.offsetTop;
-   target.focus({preventScroll:true});
- }
+ if(open)menuPage();
  else button.focus({preventScroll:true});
 }
 document.addEventListener("keydown",e=>{
@@ -417,52 +481,108 @@ document.addEventListener("keydown",e=>{
 document.addEventListener("click",e=>{
  if($("#more-links:not([hidden])")&&!e.target.closest(".tab-strip"))moreLinks(false);
 },true);
+function tabFile(input){
+ const file=JSON.parse(input);
+ if(!file||file.version!==1||!Array.isArray(file.tabs)||!file.tabs.length||file.tabs.length>maxTabs)
+   throw Error("Use a version 1 JSON file with 1 to "+maxTabs+" tabs.");
+ const {first=0,includeViews=false}=file;
+ if(!Number.isInteger(first)||first<0||first>=file.tabs.length||typeof includeViews!=="boolean")
+   throw Error("Check the default tab and Home Assistant views setting.");
+ const tabs=[];
+ for(const t of file.tabs){
+   const name=typeof t?.name==="string"?t.name.trim():"";
+   const path=typeof t?.path==="string"?destination(t.path):null;
+   const icon=t?.icon??"link", section=t?.section;
+   const issue=tabError({name,path,icon,section},tabs);
+   if(issue)throw Error("Tab "+(tabs.length+1)+". "+issue);
+   tabs.push({name,path,icon,section});
+ }
+ return {tabs,first,includeViews};
+}
+function tabError(t,others){
+ if(!t.name||t.name.length>24||/[\x00-\x1f]/.test(t.name))return "Enter a tab name up to 24 characters.";
+ if(!t.path)return targetError();
+ if(typeof t.icon!=="string"||!Object.hasOwn(tabIcons,t.icon))return "Choose a supported tab icon.";
+ if(t.section!==undefined&&![1,2,3].includes(t.section))return "Choose section 1, 2 or 3.";
+ if(others.some(x=>x.name.toLowerCase()===t.name.toLowerCase()))return "Choose a different name for this tab.";
+ if(others.some(x=>x.path===t.path&&x.section===t.section))return "This view already has a tab.";
+ return "";
+}
+async function importTabs(file,field){
+ if(!file)return;
+ try{
+   if(file.size>65536)throw Error("Choose a JSON file up to 64 KiB.");
+   const data=tabFile(await file.text());
+   if(!field.isConnected)return;
+   Object.assign(draft,data);
+   error="";draw();
+ }catch(err){
+   if(!field.isConnected)return;
+   field.value="";
+   $("#dasherror").textContent=err instanceof SyntaxError?"Invalid JSON. Check the file and try again.":err.message;
+ }
+}
+function exportTabs(){
+ const {tabs,first,includeViews}=draft;
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,first,includeViews,tabs},null,2)+"\n"],{type:"application/json"}));
+ const a=document.createElement("a");
+ a.href=url;a.download="kobo-tabs.json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function linkList(d){
- return `<div class="row nav-row"><strong>Header</strong>
- <button class="add" data-do="add-link">${icon("plus")} Add tab</button></div>
- ${tabStrip(d.tabs,true)}
- <p class="fine help-header">Tap a tab to edit its name or URL. Extra tabs go in the three-dot menu.</p>
- ${choice("Default tab","first",d.tabs.map(t=>t.name),d.first)}`;
+ const empty=!d.tabs.length;
+ return `<div class="tab-config">
+ <div class="row nav-row"><strong>Header tabs</strong>
+ <button class="add" data-do="add-link" ${d.tabs.length>=maxTabs?"disabled":""}>${icon("plus")} Add tab</button></div>
+ ${empty?`<div class="tab-empty"><strong>No tabs yet</strong><p class="fine">Add a tab or import a JSON file.</p></div>`:
+ tabStrip(d,true)+`<p class="fine help-header">Tap a tab to edit it. The first three stay in the header.</p>`+
+ choice("Default tab","first",d.tabs.map(t=>t.name),d.first)}
+ <button class="line" data-do="include-views" role="switch" aria-checked="${d.includeViews}">
+ <span class="desc"><b>Include Home Assistant views</b><small>Show other views in the ⋮ menu</small></span>${tick(d.includeViews)}</button>
+ <input hidden type="file" id="tab-file" accept=".json,application/json">
+ <div class="tab-tools">${button("import-tabs","Import JSON","upload")}${button("export-tabs","Export JSON","download","",empty)}</div></div>`;
 }
 function navigation(){
  const d=draft;
- const hint={Standard:"Use the navigation provided by your Home Assistant dashboard.","Custom tabs":"Choose the links in your Kobo header. Home Assistant handles the views and sidebar.","Demo":"Explore a fictional apartment. Everything works offline."};
+ const hint={Standard:"Use the navigation provided by your Home Assistant dashboard.","Custom tabs":"Choose names, icons and links for this Kobo.","Demo":"Explore a fictional apartment. Everything works offline."};
  const content=d.mode==="Standard"?
     field("Dashboard URL or path","path",d.path,512):
     d.mode==="Custom tabs"?linkList(d):hero();
- const save=primary("save-dash",signing?"Finish setup":"Save dashboard","check");
+ const empty=d.mode==="Custom tabs"&&!d.tabs.length;
+ const save=primary("save-dash",signing?"Finish setup":"Save dashboard","check",empty);
  return back("Dashboard & tabs","cancel-dash")+
  `<div class="picker">${Object.keys(hint).map(k=>`<button data-do="mode/${k}" aria-pressed="${k===d.mode}">${k}</button>`).join("")}</div>
  <p class="intro nav-intro">${hint[d.mode]}</p>${content}
  <div role="alert" class="validation" id="dasherror">${esc(error)}</div>`+spacer+
- (d.mode==="Demo"?save:`<div class="nav-actions">${button("preview-links","Preview","demo")}${save}</div>`);
+ (d.mode==="Demo"?save:`<div class="nav-actions">${button("preview-links","Preview","demo","",empty)}${save}</div>`);
 }
 function editLink(){
  const adding=edit.index===draft.tabs.length;
  const positions=Array.from({length:draft.tabs.length+Number(adding)},(_,i)=>(i+1)+(i<visibleTabs?" · Header":" · More tabs"));
  return back(adding?"Add tab":"Edit tab","discard-link")+
-   field("Tab name","tab-name",edit.name,24)+
+   `<div class="edit-fields">`+field("Tab name","tab-name",edit.name,24)+
    field("Home Assistant URL or path","tab-path",edit.path,512)+
-   choice("Position","position",positions,edit.position)+
+   `<div class="grid"><label class="field">Icon<span class="icon-field"><span id="tab-symbol">${tabIcon(edit)}</span><select id="tab-icon">${Object.entries(tabIcons).map(([key,name])=>`<option value="${key}" ${edit.icon===key?"selected":""}>${name}</option>`).join("")}</select></span></label>
+    ${choice("Position","position",positions,edit.position)}</div></div>`+
+   (edit.section?choice("Panel section","tab-section",["Open URL","Section 1","Section 2","Section 3"],edit.section):"")+
    `<p class="fine">The first three tabs stay visible. The rest go in the ⋮ menu.</p>`+
    `<div role="alert" class="validation" id="link-error">${esc(error)}</div>`+spacer+
    `<div class="stack">${primary("keep-link",adding?"Add tab":"Save tab","check")}
-   ${!adding&&draft.tabs.length>1?button("remove-link","Remove tab","minus"):button("discard-link","Cancel")}</div>`;
+   ${!adding?button("remove-link","Remove tab","minus"):button("discard-link","Cancel")}</div>`;
 }
 function applyLink(remove){
  const list=draft.tabs, index=edit.index, adding=index===list.length;
  const fallback=list[draft.first];
  if(remove){
-    if(adding||list.length<=1)return;
+    if(adding)return;
     list.splice(index,1);
  }else{
     const path=destination(edit.path),name=edit.name.trim();
-    if(!name)error="Enter a tab name.";
-    else if(!path)error=targetError();
-    else if(list.some((t,i)=>i!==index&&t.name.toLowerCase()===name.toLowerCase()))error="Choose a different name for this tab.";
+    const {icon,section}=edit;
+    error=tabError({name,path,icon,section},list.filter((t,i)=>i!==index));
     if(error){$("#link-error").textContent=error;return}
     const tab=adding?{}:list.splice(index,1)[0];
-    Object.assign(tab,{name,path});
+    Object.assign(tab,{name,path,icon,section});
     list.splice(edit.position,0,tab);
  }
  draft.first=Math.max(0,list.indexOf(fallback));
@@ -492,11 +612,11 @@ function apartment(){
  const cfg=previewing?draft:s;
  if(!demo){
    const custom=cfg.mode==="Custom tabs";
-   const tab=custom?cfg.tabs[currentTab]:{name:"Home Assistant",path:destination(cfg.path)};
+   const tab=custom?destinations(cfg)[currentTab]:{name:"Home Assistant",path:destination(cfg.path)};
    return `<div class="preview-title">${back(previewing?"Header preview":"My home","leave-demo")}</div>
-     ${custom?tabStrip(cfg.tabs):""}
-     <div class="wall">${icon("link")}<h2 class="view-name">${esc(tab.name)}</h2>
-     <p class="address">${esc((s.server||sample)+tab.path)}</p>
+     ${custom?tabStrip(cfg):""}
+     <div class="wall">${tabIcon(tab)}<h2 class="view-name">${esc(tab.name)}</h2>
+     <p class="address">${esc((s.server||sample)+tab.path)}${tab.section?` · Section ${tab.section}`:""}</p>
      <p>Home Assistant supplies the view and controls its sidebar.</p></div>`+
      note("Offline preview · Sample links only","lock");
  }
@@ -556,7 +676,7 @@ function goto(next){
 }
 function dashboard(from){
  originPage=from;
- draft={mode:s.mode,tabs:s.tabs.map(t=>({...t})),first:s.first,path:s.path};
+ draft={mode:s.mode,tabs:s.tabs.map(t=>({...t})),first:s.first,path:s.path,includeViews:s.includeViews};
 
  goto("dashboard");
 }
@@ -603,20 +723,25 @@ function action(value){
  case "signin":if(passed&&reachable()&&passed===serverValue())goto("signin");return;
  case "authorise":
    if(!passed||!reachable()||passed!==serverValue())return;
-   if(s.server!==passed){s.path="/dashboard-home/overview";s.mode="Standard";s.tabs=defaultLinks();s.first=0}
+   if(s.server!==passed){s.path="/dashboard-home/overview";s.mode="Standard";s.tabs=[];s.first=0;s.includeViews=false}
    s.server=passed;s.url=passed;passed="";signing=true;dashboard("home");return;
  case "revoke":s.server="";s.url=sample;passed="";signing=false;goto("welcome");return;
  case "dashboard":signing=false;dashboard(screen);return;
  case "cancel-dash":signing=false;draft=null;goto(originPage);return;
  case "mode":draft.mode=arg;break;
+ case "import-tabs":$("#tab-file").click();return;
+ case "export-tabs":exportTabs();return;
+ case "include-views":draft.includeViews=!draft.includeViews;break;
+ case "preview-view":currentTab=Number(arg);previewing=true;demo=false;goto("apartment");return;
  case "add-link":case "edit-link":{
    const index=key==="add-link"?draft.tabs.length:Number(arg);
-   edit={index,position:index,name:"",path:"",...draft.tabs[index]};
+   edit={index,position:index,name:"",path:"",icon:"link",...draft.tabs[index]};
    goto("edit");return;
  }
  case "discard-link":edit=null;goto("dashboard");return;
  case "keep-link":case "remove-link":applyLink(key==="remove-link");return;
  case "preview-links":case "save-dash":commitDashboard(key==="preview-links");return;
+ case "menu-page":menuPage(Number(arg));return;
  case "more-links":moreLinks($("#more-links").hidden);return;
  case "goto-link":currentTab=Number(arg);break;
  case "battery":if(screen==="battery"){goto(previous);return}previous=screen;goto("battery");return;
@@ -656,6 +781,9 @@ $("#page").oninput=e=>{
  }
  case "path":draft.path=el.value;$("#dasherror").textContent="";break;
  case "first":draft.first=Number(el.value);draw();break;
+ case "tab-file":importTabs(el.files[0],el);break;
+ case "tab-icon":edit.icon=el.value;$("#tab-symbol").innerHTML=tabIcon(edit);break;
+ case "tab-section":edit.section=Number(el.value)||undefined;break;
  case "tab-name":edit.name=el.value;$("#link-error").textContent="";break;
  case "tab-path":
    edit.path=el.value;
@@ -689,10 +817,19 @@ $("#zoom").onclick=()=>{native=!native;fit()};
 document.body.classList.toggle("square",new URLSearchParams(location.search).get("style")!=="rounded");
 window.addEventListener("resize",fit);
 fit();
-if(["#custom-tabs","#more-tabs"].includes(location.hash)){
- jump("home");dashboard("settings");action("mode/Custom tabs");
- if(location.hash==="#more-tabs"){
-   draft.tabs.push({name:"Energy",path:"/energy"},{name:"Climate",path:"/dashboard-home/climate"});
+const initial=$("#initial-tabs").textContent;
+if(initial||["#custom-tabs","#more-tabs"].includes(location.hash)){
+ jump("home");
+ let warning="";
+ if(initial){
+   try{Object.assign(s,tabFile(initial),{mode:"Custom tabs"})}
+   catch(err){warning=err.message}
+ }
+ dashboard("settings");action("mode/Custom tabs");
+ if(warning)$("#dasherror").textContent=warning;
+ if(location.hash==="#more-tabs"&&!initial){
+   draft.tabs=sampleViews.slice(0,3);
+   draft.includeViews=true;
    action("preview-links");
  }
 }else draw();

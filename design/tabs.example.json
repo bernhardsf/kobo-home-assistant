@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "first": 0,
+  "includeViews": true,
+  "tabs": [
+    {"name": "Home", "icon": "home", "path": "/lovelace/home"},
+    {"name": "Lights", "icon": "light", "path": "/lovelace/lights"},
+    {"name": "Energy", "icon": "energy", "path": "/energy"}
+  ]
+}

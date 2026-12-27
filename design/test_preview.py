@@ -1,7 +1,10 @@
 """Exercise the design in desktop Chrome with networking disabled. No Kobo is needed."""
 from pathlib import Path
 import os
-from playwright.sync_api import sync_playwright
+import json
+import tempfile
+from preview import generate
+from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parent
 PREVIEW = os.environ.get("KOBO_DESIGN_PREVIEW")
@@ -12,7 +15,7 @@ def check(name=""):
     result = page.locator("#page").evaluate("""e=> {
       const box=e.getBoundingClientRect();
       return [e.clientHeight, e.scrollHeight, e.scrollWidth,
-        Array.from(e.querySelectorAll('button,select,input,h2')).filter(el=>{
+        Array.from(e.querySelectorAll('button,select,input:not([hidden]),h2')).filter(el=>{
           const r=el.getBoundingClientRect()
           // Single-line URL fields can scroll internally while editing.
           const clipped=!el.matches('#tab-path,#path') && el.scrollWidth>el.clientWidth+1
@@ -34,6 +37,14 @@ def click(key,name=""):
 def jump(key,name=""):
     page.locator('[data-jump="'+key+'"]').first.click()
     check(name)
+
+def load_tabs(data):
+    with page.expect_file_chooser() as chooser:
+        page.click('[data-do=import-tabs]')
+    chooser.value.set_files({"name":"tabs.json","mimeType":"application/json",
+        "buffer":data if isinstance(data,bytes) else json.dumps(data).encode()})
+    expect(page.locator("#tab-file")).to_have_value("")
+    check()
 
 def wifi():
     page.locator("#wifi").click()
@@ -83,15 +94,55 @@ with sync_playwright() as driver:
     click("preview-links","standard-destination")
     assert not page.locator(".picker.views").count()
     click("leave-demo")
-    click("mode/Custom tabs","custom-tabs")
+    click("mode/Custom tabs","empty-tabs")
+    assert not page.locator(".custom-label").count()
+    assert page.locator("[data-do=save-dash]").is_disabled()
+    assert page.locator("[data-do=export-tabs]").is_disabled()
+    click("add-link")
+    page.fill("#tab-name","Office")
+    page.fill("#tab-path","/lovelace/office")
+    page.select_option("#tab-icon","light")
+    click("keep-link")
+    assert page.locator(".custom-link svg").count()==1
+    example=json.loads((ROOT/"tabs.example.json").read_text())
+    for bad in [b"{", {"version":1,"tabs":[]}, dict(example,first=4),
+                dict(example,tabs=example["tabs"]*2),dict(example,includeViews="false"),
+                *[dict(example,tabs=[dict(example["tabs"][0],**change)]) for change in (
+                    dict(path="https://other.example/home"),dict(path="/api/config"),dict(path="/home?access_token=secret"),
+                    dict(icon="<script>"),dict(section=0),dict(name=""),dict(path="/%2fexample"))]]:
+        load_tabs(bad)
+        assert page.locator("#dasherror").inner_text()
+        assert page.locator(".custom-label").inner_text()=="Office"
+    load_tabs(example)
+    assert not page.locator("#dasherror").inner_text()
+    click("more-links","sample-views")
+    assert page.locator(".menu-item").all_text_contents()==["Climate","Security","Garden","Night mode"]
+    click("menu-page/1")
+    click("preview-view/7")
+    assert page.locator(".view-name").inner_text()=="Garage"
+    click("leave-demo")
+    preset=dict(version=1,first=0,includeViews=False,tabs=[
+        dict(name=name,path="/test-panel/home",section=i+1,icon=key)
+        for i,(name,key) in enumerate([("Floor plan","floor-plan"),("Scenes","scenes"),("Tesla","car")])])
+    load_tabs(preset)
+    check("custom-tabs")
+    assert page.locator(".custom-link svg").count()==3
+    with page.expect_download() as f:
+        click("export-tabs")
+    assert json.loads(f.value.path().read_text())==preset
+    click("preview-links")
+    for i in range(3):
+        click("goto-link/"+str(i))
+        assert "/test-panel/home · Section "+str(i+1) in page.locator(".address").inner_text()
+    click("leave-demo")
     click("edit-link/0","panel-tab")
-    assert not page.locator("#section").count()
-    assert page.input_value("#tab-path")=="/kobo-panel/home"
+    assert page.input_value("#tab-section")=="1"
+    assert page.input_value("#tab-path")=="/test-panel/home"
     page.fill("#tab-name","Discard this")
     click("discard-link")
     assert page.locator(".custom-label").all_text_contents()==["Floor plan","Scenes","Tesla"]
     click("edit-link/1")
-    assert page.input_value("#tab-path")=="/kobo-panel/scenes"
+    assert page.input_value("#tab-path")=="/test-panel/home"
     click("discard-link")
     click("add-link","new-tab")
     click("keep-link")
@@ -154,8 +205,8 @@ with sync_playwright() as driver:
     click("edit-link/1")
     click("remove-link")
     click("edit-link/0")
-    assert not page.locator('[data-do="remove-link"]').count()
-    click("discard-link")
+    click("remove-link")
+    assert page.locator("[data-do=preview-links]").is_disabled()
     click("cancel-dash")
     click("home")
     click("open")
@@ -234,6 +285,8 @@ with sync_playwright() as driver:
     # Exercise the shortcuts, overflow selection and maximum-width labels.
     page.goto(url+"#custom-tabs")
     page.reload()
+    assert not page.locator(".custom-label").count()
+    load_tabs(preset)
     assert page.locator(".custom-label").all_text_contents()==["Floor plan","Scenes","Tesla"]
     assert not page.locator(".overflow").count()
     for i in range(9):
@@ -252,8 +305,9 @@ with sync_playwright() as driver:
       new Set([...el.children].map(b=>b.offsetTop)).size===1 &&
       [...el.children].every(b=>b.offsetWidth>=100 && b.offsetHeight>=100)""")
     click("more-links")
-    assert page.locator(".more-links button").count()==9
-    assert page.locator(".more-links").evaluate("e=>e.scrollHeight>e.clientHeight && e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().bottom<document.querySelector('#page').getBoundingClientRect().bottom")
+    assert "Page 3 of 3" in page.locator(".menu-nav").inner_text()
+    assert page.locator(".menu-item").count()==1
+    assert page.locator(".more-links").evaluate("e=>e.scrollHeight<=e.clientHeight && e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().bottom<document.querySelector('#page').getBoundingClientRect().bottom")
     click("goto-link/11")
     click("more-links")
     assert page.locator(".view-name").inner_text()==label
@@ -266,8 +320,21 @@ with sync_playwright() as driver:
     page.goto(url+"#more-tabs")
     page.reload()
     click("more-links","overflow")
-    click("goto-link/4")
+    click("goto-link/3")
     assert page.locator(".view-name").inner_text()=="Climate"
+    with tempfile.TemporaryDirectory() as tmp:
+        local=Path(tmp)/"preloaded.html"
+        generate(ROOT/"tabs.example.json",local)
+        base=url
+        url=local.as_uri()
+        page.goto(url)
+        assert page.locator(".custom-label").all_text_contents()==["Home","Lights","Energy"]
+        click("include-views")
+        assert not page.locator(".overflow").count()
+        click("cancel-dash")
+        click("dashboard")
+        assert page.locator(".overflow").is_visible()
+        url=base
     page.goto(url+"?style=square")
     check("welcome-square")
     jump("dashboard")
