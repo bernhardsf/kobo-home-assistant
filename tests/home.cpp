@@ -54,6 +54,42 @@ int main(int argc,char **argv){
     assert(!QFile::exists(folder+"profile.json"));
     assert(!Panel::current());
     delete home;
+    // Existing Nickel artwork and USB additions share one gallery. Only
+    // Save may change the live set. No personal artwork is used here.
+    const auto local=folder+"reader/.adds/kobrowser/v2/";
+    const auto library=local+"sleep-images/";
+    const auto live=folder+"reader/.kobo/screensaver/";
+    assert(QDir().mkpath(live)&&QDir().mkpath(library));
+    QImage picture(107,144,QImage::Format_RGB32);
+    for(int i=0;i<7;++i){
+        picture.fill(QColor(20*i,120,160));
+        assert(picture.save((i?library:live)+QString::number(i)+(i==6?".jpg":".png")));
+    }
+    assert(persist(live+"other.txt","keep"));
+    assert(persist(library+"._1.png","ignore"));
+    Gallery gallery;gallery.scan(local);
+    assert(gallery.items.size()==7&&gallery.mode==Gallery::Single&&gallery.selected==0);
+    assert(!gallery.thumbnail(6).isNull());
+    home=new Home(&root,local);wait();
+    tap(301,1250);tap(310,1082);tap(300,809);wait(146);snap("gallery");
+    tap(824,1206);tap(196,601);snap("gallery-selected");tap(100,170);
+    gallery.scan(local);assert(gallery.selected==0);
+    tap(300,809);tap(824,1206);tap(196,601);tap(770,1340);wait(210);
+    gallery.scan(local);assert(gallery.selected==6&&QFile::exists(live+"6.jpg"));
+    tap(300,809);tap(505,324);tap(770,1340);wait(300);
+    gallery.scan(local);assert(gallery.mode==Gallery::Random&&gallery.items.size()==7);
+    tap(300,809);tap(150,324);tap(770,1340);wait(200);
+    gallery.scan(local);assert(gallery.mode==Gallery::Default&&gallery.items.size()==7);
+    assert(preference(live+"other.txt")=="keep"&&preference(library+"._1.png")=="ignore");
+    // Invalid files cannot be enabled, and stale scans cannot overwrite a different file.
+    assert(persist(library+"bad.png","not a picture"));
+    tap(300,809);tap(505,324);tap(770,1340);wait(310);
+    gallery.scan(local);assert(gallery.mode==Gallery::Default&&gallery.thumbnail(7).isNull());
+    assert(persist(live+"0.png","different"));
+    gallery.mode=Gallery::Random;
+    assert(!gallery.apply(local).isEmpty()&&preference(live+"0.png")=="different");
+    gallery.scan(local);assert(!gallery.error.isEmpty());
+    delete home;
     QJsonArray tabs;
     for(int i=0;i<6;i++)tabs.append(QJsonObject{{"name",QStringList{"Floor plan","Scenes","Tesla","Lighting","Energy","Climate"}[i]},
                                       {"path","/view/"+QString::number(i)}});

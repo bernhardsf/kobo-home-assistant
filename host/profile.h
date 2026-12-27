@@ -188,37 +188,55 @@ struct Navigation {
     int visible()const{return qMin(3,pins?pins:int(labels.size()));}
     bool more()const{return labels.size()>visible();}
     int span()const{return (more()?660:750)/qMax(1,visible());}
-    int hit(int x)const{
+    // Move the active overflow tab into the last header slot. Keep saved
+    // indices stable for commands, discovered views and wake verification.
+    int tabAt(int slot,int active)const{
+        const int last=visible()-1;
+        if(last<0||active<=last||active>=labels.size()||slot<last||slot>active)return slot;
+        return slot==last?active:slot-1;
+    }
+    int hit(int x,int active)const{
         if(legacy)return x/250;
         if(labels.isEmpty())return -1;
         if(more()&&x>=660)return 20;
-        return qMin(x/span(),visible()-1);
+        return 100+tabAt(qMin(x/span(),visible()-1),active);
     }
     int pages()const{return qMax(1,(int(labels.size())-visible()+3)/4);}
     int pageFor(int tab)const{return qBound(0,(tab-visible())/4,pages()-1);}
     QRect row(int slot)const{return {210,90+slot*106,540,106};}
     int pageRows(int page)const{return qBound(0,int(labels.size())-visible()-page*4,4);}
     QRect pager(int side,int page)const{return row(pageRows(page)).adjusted(180*side,0,-180*(2-side),0);}
-    int menuHit(QPoint pt,int page)const{
+    int menuHit(QPoint pt,int page,int active)const{
         for(int k=0;k<4;++k){
             int i=visible()+page*4+k;
-            if(i<labels.size()&&row(k).contains(pt))return 100+i;
+            if(i<labels.size()&&row(k).contains(pt))return 100+tabAt(i,active);
         }
         if(page>0&&pager(0,page).contains(pt))return 24;
         if(page+1<pages()&&pager(2,page).contains(pt))return 25;
         return 21;
     }
-    void paint(QPainter &p,const QFont &original,int tab,bool expanded,int page=0)const{
+    static QFont labelFont(QFont f,const QString &name,int width){
+        f.setBold(true);
+        for(int size=29;size>=25;--size){
+            f.setPixelSize(size);
+            if(QFontMetrics(f).horizontalAdvance(name)<=width)break;
+        }
+        return f;
+    }
+    void paint(QPainter &p,const QFont &original,int tab,bool expanded,int page=0,bool editing=false)const{
+        const int active=editing?-1:tab;
         p.save();
         const QColor ink("#141414");
-        QFont f=original;f.setPixelSize(29);f.setBold(true);
-        p.setFont(f);p.fillRect(0,0,750,88,Qt::white);
+        p.fillRect(0,0,750,88,Qt::white);
         auto label=[&](QRect rect,QString name,bool selected,QString icon={}){
             p.fillRect(rect,selected?ink:QColor(Qt::white));
             p.setPen(selected?QColor(Qt::white):ink);
             bool glyph=!icon.isEmpty()&&icon!="none";
-            auto fm=QFontMetrics(f);
-            auto t=fm.elidedText(name,Qt::ElideRight,rect.width()-(glyph?60:18));
+            const int width=rect.width()-(glyph?60:18);
+            const auto f=labelFont(original,name,width);
+            p.setFont(f);
+            const auto fm=QFontMetrics(f);
+            const auto t=fm.elidedText(name,Qt::ElideRight,width);
             if(glyph){
                 int left=rect.x()+(rect.width()-fm.horizontalAdvance(t)-42)/2;
                 drawGlyph(p,{left,rect.center().y()-16,32,32},icon,selected);
@@ -227,15 +245,17 @@ struct Navigation {
             p.drawText(rect,Qt::AlignCenter,t);
         };
         if(labels.isEmpty())label({0,0,732,88},"Home Assistant",false);
-        for(int i=0;i<visible();++i)
-            label({i*span(),0,span(),88},labels[i],tab==i,icons.value(i));
+        for(int slot=0;slot<visible();++slot){
+            const int i=tabAt(slot,active);
+            label({slot*span(),0,span(),88},labels[i],tab==i,icons.value(i));
+        }
         if(more()){
-            label({660,0,90,88},"",expanded||tab>=visible());
+            label({660,0,90,88},"",expanded);
             p.setBrush(p.pen().color());for(int y:{28,44,60})p.drawEllipse(QPoint(705,y),4,4);
             p.setBrush(Qt::NoBrush);
             if(expanded){
                 for(int k=0;k<4;++k){
-                    int i=visible()+4*page+k;
+                    int i=tabAt(visible()+4*page+k,active);
                     if(i>=labels.size())break;
                     label(row(k),labels[i],tab==i,icons.value(i));
                     p.setPen(ink);p.drawRect(row(k).adjusted(0,0,-1,-1));

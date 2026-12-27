@@ -1,6 +1,7 @@
 #pragma once
 #include "toolbar.h"
 #include "style.h"
+#include "gallery.h"
 #include <QDateTime>
 #include <QTimeZone>
 
@@ -224,7 +225,7 @@ class Home final : public QWidget {
             button({718,397,294,94},"Add tab",nav.pins<maxPins?"add":"",false,"plus");
             if(previewMore){draftHeader(522,true);return;}
             if(ready){
-                note(629,"Tap a tab to edit it. The first three stay visible.",76);
+                note(629,"Tap a tab to edit it. The first three appear by default.",76);
                 row(712,"Default tab",nav.labels[nav.first],nav.pins>1?"choose:first":"",112);
             }else{
                 text({60,518,952,123},"No tabs yet",41,true,Qt::AlignCenter);
@@ -293,8 +294,8 @@ class Home final : public QWidget {
             row(280,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds");
             toggle(463,"Resume dashboard on wake","resume");
             toggle(590,"Warn below 10% battery","warning");
-            row(756,"Sleep screen","Kobo default","");
-            note(930,"Your Kobo handles sleep and keeps its current artwork. Turning off resume returns you to Home after sleep.");
+            row(756,"Sleep screen",gallery.summary(),"gallery");
+            note(930,"Choose one picture or let Kobo pick at random. Turning off resume returns you to Home after sleep.");
         }else if(page=="startup"){
             heading("Startup");toggle(300,"Open Home Assistant on boot","boot",false);
             note(465,"Tap during startup to stay on Home. Opening the dashboard requires a signed-in account and Wi-Fi.");
@@ -349,6 +350,7 @@ class Home final : public QWidget {
         full(931,power?"Power off":reset?"Reset":http?"Continue on this network":"Sign out",power?"shutdown":reset?"defaults":http?"authorize":"revoke",true);
         full(1082,"Cancel",power?"home":reset?"system":"connect");
     }
+    #include "gallery.inc"
     #include "demo.inc"
     #include "actions.inc"
 protected:
@@ -357,6 +359,7 @@ protected:
         p.fillRect(0,0,1072,1448,paper);targets.clear();top();
         if(page=="home")welcome();
         else if(page=="settings")overview();
+        else if(page=="gallery"||page=="art-help")artwork();
         else if(page=="connect")connection();
         else if(page=="dashboard")dashboardPage();
         else if(page=="link")editTab();
@@ -398,6 +401,8 @@ public:
         setObjectName("vineaWelcome");setAttribute(Qt::WA_AcceptTouchEvents);setAttribute(Qt::WA_OpaquePaintEvent);
         setGeometry(parent->rect());show();raise();
         connect(&timer,&QTimer::timeout,this,[this]{sample();});
+        artTimer.setSingleShot(true);
+        connect(&artTimer,&QTimer::timeout,this,[this]{artStep();});
         timer.start(15000);
         sample();
         if(!config.readable)notice="Unrecognized configuration. Restore the previous package.";

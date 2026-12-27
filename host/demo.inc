@@ -11,7 +11,7 @@
         const auto nav=Navigation::from(draft);
         const int x=161;
         pen->save();pen->translate(x,y);
-        nav.paint(*pen,font(),editing?nav.first:previewTab,previewMore,menuPage);
+        nav.paint(*pen,font(),editing?nav.first:previewTab,previewMore,menuPage,editing);
         pen->setPen(QPen(ink,2));pen->setBrush(Qt::NoBrush);
         pen->drawRect(0,0,750,88);
         for(int i=1;i<nav.visible();++i)pen->drawLine(i*nav.span(),0,i*nav.span(),88);
@@ -20,14 +20,14 @@
         if(previewMore){
             hit({0,0,1072,1448},"preview-more");
             for(int k=0;k<4;++k){
-                int i=nav.visible()+menuPage*4+k;
+                int i=nav.tabAt(nav.visible()+menuPage*4+k,editing?-1:previewTab);
                 if(i<nav.count())hit(nav.row(k).translated(x,y),(editing?"edit:":"preview-tab:")+QString::number(i));
             }
             if(menuPage>0)hit(nav.pager(0,menuPage).translated(x,y),"menu-prev");
             if(menuPage+1<nav.pages())hit(nav.pager(2,menuPage).translated(x,y),"menu-next");
         }
         for(int i=0;i<nav.visible();++i)
-            hit({x+i*nav.span(),y,nav.span(),88},(editing?"edit:":"preview-tab:")+QString::number(i));
+            hit({x+i*nav.span(),y,nav.span(),88},(editing?"edit:":"preview-tab:")+QString::number(nav.tabAt(i,editing?-1:previewTab)));
         if(nav.more())hit({x+660,y,90,88},"preview-more");
     }
     void example(){
@@ -99,7 +99,7 @@
         else if(a=="menu-next")++menuPage;
         else if(a=="preview-more"){
             previewMore=!previewMore;
-            menuPage=Navigation::from(draft).pageFor(page=="preview"?previewTab:draft.value("first").toInt());
+            menuPage=page=="preview"?0:Navigation::from(draft).pageFor(draft.value("first").toInt());
         }
         else if(a=="preview-tab"){previewMore=false;previewTab=i;}
         else return false;

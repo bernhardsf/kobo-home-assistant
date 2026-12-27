@@ -603,7 +603,7 @@ class Panel final : public QObject {
     int hit(QPoint p)const{
         if(!surface || !surface->rect().contains(p))return -1;
         if(expanded && p.y()>=bar){
-            return nav.menuHit(p,menuPage);
+            return nav.menuHit(p,menuPage,state.tab);
         }
         if(typing && p.y()>=988)return 23;
         if(p.y()>=bar)return state.accepts()?5:-1;
@@ -611,7 +611,7 @@ class Panel final : public QObject {
         if(!state.accepts())return p.x()>=744 && p.x()<951 &&
             canRetry()?6:-1;
         if(authorizing())return 22;
-        return p.x()>=750?3:nav.hit(p.x());
+        return p.x()>=750?3:nav.hit(p.x(),state.tab);
     }
     void touch(const char *what,QPoint p){
         send(QByteArray(what)+" "+QByteArray::number(p.x())+" "+QByteArray::number(p.y()-bar));
@@ -656,7 +656,7 @@ class Panel final : public QObject {
             repaintPanel();return;
         }
         if(action==20){
-            expanded=!expanded;menuPage=nav.pageFor(state.tab);
+            expanded=!expanded;menuPage=0;
             top();surface->update(210,90,540,530);return;
         }
         if(expanded&&(action==24||action==25)){

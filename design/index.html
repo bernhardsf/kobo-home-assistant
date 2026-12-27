@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'; connect-src 'none'">
 <title>Home Assistant for Kobo · Launcher preview</title>
 <style>
 *{box-sizing:border-box}
@@ -85,7 +85,7 @@ input:not([type=range]),select{width:100%;min-width:0;border:3px solid var(--ink
 .picker{display:flex;border:3px solid var(--ink);border-radius:16px;overflow:hidden}
 .picker button{flex:1;padding:17px 7px;min-height:100px;font-size:36px}
 .picker button+button{border-left:3px solid var(--ink)}
-#screen button[aria-pressed=true]{color:white;background:var(--ink)}
+#screen button[aria-pressed=true],#screen .overflow[aria-expanded=true]{color:white;background:var(--ink)}
 #screen .check{width:50px;height:50px;border:3px solid var(--ink);border-radius:8px;display:grid;place-items:center;flex-shrink:0}
 #screen .check.on{background:var(--ink);color:white}
 #screen .check .i{height:37px;width:37px}
@@ -155,7 +155,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:86px}
 .square #screen :is(.picker,.add,.more-links,.back,.block,.btn,.lamp,.check,input:not([type=range]),select){border-radius:4px}
 #screen .views .custom-link,.more-links button{display:flex;gap:12px;align-items:center}
 #screen .views .custom-link{justify-content:center;padding:12px 9px;font-size:31px}
-#screen .tab-strip .i{height:39px;width:39px}
+#screen .tab-strip .i{height:39px;width:39px;flex-shrink:0}
 .more-links .group{display:block;background:var(--soft);padding:18px 30px;font-weight:650;font-size:29px;border-bottom:2px solid var(--rule)}
 .more-links button span{min-width:0}
 .tab-tools{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px}
@@ -215,6 +215,15 @@ input[type=range]{width:100%;accent-color:var(--ink);height:86px}
 .power-settings .picker button{font-size:35px;min-height:94px}
 .power-hint{font-size:32px}
 .power-settings .line{min-height:100px;height:105px}
+.art-summary,#gallery span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.art-summary{font-size:33px;line-height:76px}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,296px);gap:16px}
+#gallery button{border:2px solid var(--rule);padding:8px;text-align:center;min-width:0}
+#gallery img{width:100%;height:224px;object-fit:contain;display:block}
+#gallery span{display:block;font-size:30px;line-height:48px;text-transform:capitalize}
+.art-pages{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;text-align:center;margin-top:22px;font-size:34px}
+.art-pages .btn{min-height:86px;font-size:34px}
+.art-help{margin:14px 0 19px;font-size:29px}
 </style>
 </head>
 <body>
@@ -380,7 +389,7 @@ const back=(title,act)=>`<header class="head"><button class="back" data-do="${ac
 const line=(ico,title,sub="",act="")=>`<${act?"button":"div"} class="line" ${act?'data-do="'+act+'"':""}>${icon(ico)}<span class="desc"><b>${esc(title)}</b>${sub?"<small>"+esc(sub)+"</small>":""}</span>${act?icon("next"):""}</${act?"button":"div"}>`;
 const info=(ico,k,v)=>`<div class="line">${icon(ico)}<b>${k}</b><div class="grow"></div><span class="end">${esc(v)}</span></div>`;
 const note=(txt,ico="info",cls="")=>`<div class="noteBox ${cls}" role="status">${icon(ico)}<span>${esc(txt)}</span></div>`;
-const footer='<div class="foot">Kobo Home Assistant · v2.2.2</div>';
+const footer='<div class="foot">Kobo Home Assistant · v2.2.4</div>';
 const spacer='<div class="grow"></div>';
 const grid=(a,b)=>`<div class="grid">${a}${b}</div>`;
 const account="Kobo";
@@ -422,7 +431,7 @@ function settings(){
  ${row("display","Display",s.brightness+"% brightness")}
  ${row("sleep","Sleep & power",s.sleep)}
  ${row("language","Language & time",s.language)}
- ${row("system","System","v2.2.2")}`;
+ ${row("system","System","v2.2.4")}`;
 }
 function serverValue(){
  const raw=s.url.trim();
@@ -477,32 +486,47 @@ function targetError(){
 function choice(title,id,values,selected){
  return `<label class="field">${title}<select id="${id}">${values.map((x,i)=>`<option value="${i}" ${i===selected?"selected":""}>${esc(x)}</option>`).join("")}</select></label>`;
 }
+function tabLayout(cfg,editing){
+ const all=destinations(cfg).map((tab,i)=>({tab,i}));
+ const count=Math.min(visibleTabs,cfg.tabs.length);
+ if(!editing&&count&&currentTab>=count&&currentTab<all.length)
+   all.splice(count-1,0,...all.splice(currentTab,1));
+ return {header:all.slice(0,count),menu:all.slice(count)};
+}
+function fitTabLabels(container){
+ for(const label of container.querySelectorAll(".custom-label,.menu-item span")){
+   const base=parseFloat(getComputedStyle(label).fontSize);
+   for(let size=base-1;size>=base-4&&label.scrollWidth>label.clientWidth;size--)
+     label.style.fontSize=size+"px";
+ }
+}
 function tabStrip(cfg,editing=false){
- const {tabs}=cfg, action=editing?"edit-link":"goto-link", views=additionalViews(cfg);
+ const {header,menu}=tabLayout(cfg,editing), action=editing?"edit-link":"goto-link";
  const selected=i=>editing?"":`aria-pressed="${currentTab===i}"`;
- const item=(tab,i)=>`<button class="custom-link" title="${esc(tab.name)}" data-do="${action}/${i}" ${selected(i)}>${tabIcon(tab)}<span class="custom-label">${esc(tab.name)}</span></button>`;
- const extra=tabs.length>visibleTabs||views.length;
- const more=`<button class="overflow" data-do="more-links" aria-expanded="false" aria-controls="more-links" aria-label="More tabs" aria-pressed="${!editing&&currentTab>=Math.min(visibleTabs,tabs.length)}">
+ const item=({tab,i})=>`<button class="custom-link" title="${esc(tab.name)}" data-do="${action}/${i}" ${selected(i)}>${tabIcon(tab)}<span class="custom-label">${esc(tab.name)}</span></button>`;
+ const extra=menu.length;
+ const more=`<button class="overflow" data-do="more-links" aria-expanded="false" aria-controls="more-links" aria-label="More tabs">
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`;
- return `<div class="tab-strip"><div class="picker views">${tabs.slice(0,visibleTabs).map(item).join("")}${extra?more:""}</div>
+ return `<div class="tab-strip"><div class="picker views">${header.map(item).join("")}${extra?more:""}</div>
   ${extra?'<div class="more-links" id="more-links" hidden></div>':""}</div>`;
 }
 function menuPage(requested){
  const editing=screen==="dashboard", cfg=editing||previewing?draft:s;
- const pages=[];
- function group(title,tabs,start,key){
-   for(let i=0;i<tabs.length;i+=4)pages.push({title,rows:tabs.slice(i,i+4),start:start+i,key});
+ const {menu}=tabLayout(cfg,editing), pages=[];
+ function group(title,tabs,key){
+   for(let i=0;i<tabs.length;i+=4)pages.push({title,rows:tabs.slice(i,i+4),key});
  }
- group("Custom tabs",cfg.tabs.slice(visibleTabs),visibleTabs,editing?"edit-link":"goto-link");
- group("Home Assistant · Sample views",additionalViews(cfg),cfg.tabs.length,editing?"preview-view":"goto-link");
+ group("Custom tabs",menu.filter(t=>t.i<cfg.tabs.length),editing?"edit-link":"goto-link");
+ group("Home Assistant · Sample views",menu.filter(t=>t.i>=cfg.tabs.length),editing?"preview-view":"goto-link");
  const active=editing?draft.first:currentTab;
- const index=requested??Math.max(0,pages.findIndex(p=>active>=p.start&&active<p.start+p.rows.length));
- const {title,rows,start,key}=pages[index];
+ const index=requested??Math.max(0,pages.findIndex(p=>p.rows.some(t=>t.i===active)));
+ const {title,rows,key}=pages[index];
  const arrow=(step,text)=>`<button data-do="menu-page/${index+step}" aria-label="${text}" ${pages[index+step]?"":"disabled"}>${icon("next")}</button>`;
  const list=$("#more-links");
- list.innerHTML=`<span class="group">${title}</span>`+rows.map((t,i)=>
-   `<button class="menu-item" title="${esc(t.name)}" data-do="${key}/${start+i}" aria-pressed="${active===start+i}">${tabIcon(t)}<span>${esc(t.name)}</span></button>`).join("")+
+ list.innerHTML=`<span class="group">${title}</span>`+rows.map(({tab:t,i})=>
+   `<button class="menu-item" title="${esc(t.name)}" data-do="${key}/${i}" aria-pressed="${active===i}">${tabIcon(t)}<span>${esc(t.name)}</span></button>`).join("")+
    (pages.length>1?`<div class="menu-nav">${arrow(-1,"Previous page")}<span>Page ${index+1} of ${pages.length}</span>${arrow(1,"Next page")}</div>`:"");
+ fitTabLabels(list);
  (list.querySelector('[aria-pressed=true]')||list.querySelector('button')).focus({preventScroll:true});
 }
 function moreLinks(open){
@@ -574,7 +598,7 @@ function linkList(d){
  <div class="row nav-row"><strong>Header tabs</strong>
  <button class="add" data-do="add-link" ${d.tabs.length>=maxTabs?"disabled":""}>${icon("plus")} Add tab</button></div>
  ${empty?`<div class="tab-empty"><strong>No tabs yet</strong><p class="fine">Add a tab or import a JSON file.</p></div>`:
- tabStrip(d,true)+`<p class="fine help-header">Tap a tab to edit it. The first three stay in the header.</p>`+
+ tabStrip(d,true)+`<p class="fine help-header">Tap a tab to edit it. The first three appear by default.</p>`+
  choice("Default tab","first",d.tabs.map(t=>t.name),d.first)}
  <button class="line" data-do="include-views" role="switch" aria-checked="${d.includeViews}">
  <span class="desc"><b>Include Home Assistant views</b><small>Show other views in the ⋮ menu</small></span>${tick(d.includeViews)}</button>
@@ -604,7 +628,7 @@ function editLink(){
    `<div class="grid"><label class="field">Icon<span class="icon-field"><span id="tab-symbol">${tabIcon(edit)}</span><select id="tab-icon">${Object.entries(tabIcons).map(([key,name])=>`<option value="${key}" ${edit.icon===key?"selected":""}>${name}</option>`).join("")}</select></span></label>
     ${choice("Position","position",positions,edit.position)}</div></div>`+
    choice("Panel section","tab-section",["Open URL","Section 1","Section 2","Section 3"],edit.section||0)+
-   `<p class="fine">The first three tabs stay visible. The rest go in the ⋮ menu.</p>`+
+   `<p class="fine">Choosing a tab from ⋮ shows it in the last header slot.</p>`+
    `<div role="alert" class="validation" id="link-error">${esc(error)}</div>`+spacer+
    `<div class="stack">${primary("keep-link",adding?"Add tab":"Save tab","check")}
    ${!adding?button("remove-link","Remove tab","minus"):button("discard-link","Cancel")}</div>`;
@@ -639,12 +663,57 @@ function display(){
  <input id="brightness" type="range" min="1" max="100" value="${s.brightness}"></label>`+
  select("Light off after","timeout",["15 seconds","30 seconds","1 minute","2 minutes","5 minutes","10 minutes"],s.timeout);
 }
+const sleepModes=["Kobo default","Random","One image"];
+const art={images:[],mode:0,pick:-1,saved:0,current:-1,page:0};
+function sleepSummary(){
+ return art.saved===2?art.images[art.current].name:sleepModes[art.saved];
+}
+function sleepGallery(){
+ const count=art.images.length, pages=Math.ceil(count/6);
+ const title=back("Sleep screen","sleep");
+ const add=button("art-add","Add images","upload")+
+   '<input id="art-files" hidden type="file" multiple accept="image/png,image/jpeg">';
+ const help='<p class="fine art-help" role="status">'+esc(error||"Preview only. Use Add sleep images.command to copy pictures to the Kobo over USB.")+'</p>';
+ if(!count)return title+'<div class="wall">'+icon("moon")+'<h2>No images yet</h2><p>Try your own PNG or JPEG images. They stay in this browser tab until you reload.</p></div>'+help+add;
+ const modes=sleepModes.map((label,i)=>`<button data-do="art-mode/${i}" aria-pressed="${art.mode===i}">${label}</button>`).join("");
+ const status=art.mode===2?(art.images[art.pick]?.name||"Tap an image"):art.mode===1?"Kobo will choose at sleep":sleepModes[0];
+ const images=art.images.slice(6*art.page,6*art.page+6).map((item,k)=>{
+   const i=6*art.page+k;
+   return `<button data-do="art-pick/${i}" aria-pressed="${art.mode===2&&art.pick===i}"><img alt="" src="${esc(item.url)}"><span>${esc(item.name)}</span></button>`;
+ }).join("");
+ const pager=button("art-page/"+(art.page-1),"Previous","","",art.page===0)+
+    `<strong>${art.page+1} / ${pages}</strong>`+button("art-page/"+(art.page+1),"Next","","",art.page+1===pages);
+ return title+`<div class="picker">${modes}</div><strong class="art-summary">${count} ${count===1?"image":"images"} · ${esc(status)}</strong>
+  <div id="gallery">${images}</div><div class="art-pages">${pager}</div>`+spacer+help+
+  grid(add,primary("art-save","Save","check",art.mode===2&&art.pick<0));
+}
+async function addPictures(files){
+ let rejected=0;
+ for(const file of files){
+   if(!["image/png","image/jpeg"].includes(file.type)||file.size>16*1024*1024||
+      art.images.some(t=>t.file===file.name.toLowerCase())){rejected++;continue}
+   const url=URL.createObjectURL(file);
+   const img=new Image();
+   img.src=url;
+   try{
+     await img.decode();
+     if(img.naturalWidth*img.naturalHeight>12000000)throw new Error();
+     const name=file.name.replace(/\.[^.]+$/,"").replace(/^vinea-/,"").replace(/[-_]/g," ");
+     art.images.push({url,name,file:file.name.toLowerCase()});
+   }catch{URL.revokeObjectURL(url);rejected++}
+ }
+ if(screen==="gallery"){
+   if(rejected)error=`${rejected} skipped. Use unique PNG or JPEG names, up to 12 MP and 16 MB each.`;
+   art.page=Math.max(0,Math.ceil(art.images.length/6)-1);
+   draw();
+ }
+}
 function options(){
  const title=categories.find(([id])=>id===screen)?.[2]||"Battery";
  const parts={
    battery:()=>powerSettings()+display()+line("moon","Sleep after",s.sleep,"sleep"),
    display:()=>powerSettings()+display()+select("Screen refresh","flash",["On view changes","Every page","Manual"],s.flash),
-   sleep:()=>select("Sleep after","sleep",["15 seconds","30 seconds","1 minute","2 minutes","5 minutes","10 minutes","30 minutes","1 hour","3 hours","6 hours","12 hours","24 hours","Never"],s.sleep)+toggle("wake","Resume on wake")+toggle("warning","Warn below 10% battery")+info("moon","Sleep screen","Kobo default")+note("Your Kobo handles the sleep screen. Its existing settings stay in place."),
+   sleep:()=>select("Sleep after","sleep",["15 seconds","30 seconds","1 minute","2 minutes","5 minutes","10 minutes","30 minutes","1 hour","3 hours","6 hours","12 hours","24 hours","Never"],s.sleep)+toggle("wake","Resume on wake")+toggle("warning","Warn below 10% battery")+line("moon","Sleep screen",sleepSummary(),"gallery")+note("Choose one picture or let Kobo pick at random."),
    startup:()=>toggle("boot","Open Home Assistant on boot")+note("Keep Home available when Wi-Fi is offline. Close the dashboard with × to return here."),
    language:()=>select("Language","language",["English","Deutsch","Español","日本語","Français","Italiano"],s.language)+
     select("Time zone","zone",["Local time","Pacific time","Central European time","Japan time"],s.zone)+note("The preview text stays in English."),
@@ -700,6 +769,7 @@ function pageContent(){
  case "power":return message("Power off Kobo?","power","This only simulates shutting down the reader.",primary("off","Power off","power"),button("home","Cancel"));
  case "off":return message("Powered off","power","The preview can simulate startup with your current preferences.",primary("reboot","Simulate startup","power"));
  case "clear":return message("Reset the preview?","reset","Clear this sample session and return to first-time setup.",primary("reset","Reset preview","reset"),button("system","Cancel"));
+ case "gallery":return sleepGallery();
  case "apartment":return apartment();
  default:return options();
  }
@@ -715,6 +785,7 @@ function draw(){
  $("#wifi").setAttribute("aria-pressed",String(s.wifi));
  $(".bar").innerHTML=`<span class="time">10:42</span><button data-do="battery" aria-label="Power mode · ${s.powerMode}"><span class="power-badge">${s.powerMode[0]}</span></button>${icon(s.wifi?"wifi":"offline")}<button data-do="battery" aria-label="Battery and brightness">${icon("battery")} 78%</button>`;
  $("#page").innerHTML=pageContent();
+ fitTabLabels($("#page"));
 }
 function goto(next){
  screen=next;error="";draw();
@@ -757,6 +828,13 @@ function action(value){
  const [key,arg]=value.split("/");
  error="";
  switch(key){
+ case "gallery":
+   art.mode=art.saved;art.pick=art.current;art.page=Math.max(0,Math.floor(art.pick/6));goto("gallery");return;
+ case "art-add":$("#art-files").click();return;
+ case "art-page":art.page=Number(arg);break;
+ case "art-mode":art.mode=Number(arg);if(art.mode===2&&art.pick>=0)art.page=Math.floor(art.pick/6);break;
+ case "art-pick":art.mode=2;art.pick=Number(arg);break;
+ case "art-save":art.saved=art.mode;art.current=art.pick;goto("sleep");return;
  case "home":goto(home());return;
  case "reset":serverUp=true;s=fresh();passed="";draft=null;signing=false;goto("welcome");return;
  case "connect":parentPage=screen;passed="";s.url=s.server||sample;goto("connect");return;
@@ -830,6 +908,7 @@ $("#page").oninput=e=>{
  }
  case "path":draft.path=el.value;$("#dasherror").textContent="";break;
  case "first":draft.first=Number(el.value);draw();break;
+ case "art-files":addPictures([...el.files]);break;
  case "tab-file":importTabs(el.files[0],el);break;
  case "tab-icon":edit.icon=el.value;$("#tab-symbol").innerHTML=tabIcon(edit);break;
  case "tab-section":edit.section=Number(el.value)||undefined;break;

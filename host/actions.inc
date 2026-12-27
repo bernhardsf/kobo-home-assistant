@@ -16,6 +16,8 @@
         }else update(0,0,width(),qMax(90,height()/12));
     }
     void go(QString next){
+        if(next=="sleep")gallery.scan(config.root);
+        if(page=="gallery"){artTimer.stop();thumbs.clear();}
         if(next=="home"){config.reload();if(!config.linked())available=false;}
         if(next=="connect"&&page!="signout"&&page!="http"){
             from=page=="home"?"home":"settings";server=config.value("origin","https://homeassistant.local:8123");verified.clear();
@@ -135,6 +137,7 @@
     void act(const QString &action,QPoint pt){
         QString op=action.section(':',0,0),arg=action.section(':',1);
         int i=arg.toInt(),pct=qBound(0,(pt.x()-75)*100/922,100);
+        if(artAction(op,i))return;
         if((page=="demo"||page=="preview"||page=="dashboard")&&exampleAction(op,i,pct))return;
         if(op=="reader"){go("home");hide();return;}
         if(op=="open"){requestOpen();return;}

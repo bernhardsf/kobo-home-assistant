@@ -153,10 +153,12 @@ int main(int argc,char **argv){
         assert(requests.listen([&]{if(requests.take(42000))++launches;}));
         QDir dir(path);
         assert(dir.mkdir("open-10000") && dir.mkdir("open-45000") && dir.mkdir("open-invalid"));
-        wait(100);
-        assert(launches==0);
+        // macOS can coalesce notifications. Observe the stale batch being
+        // consumed before creating the fresh requests. Keep simulated time fixed.
+        for(int i=0;i<60 && dir.exists("open-invalid");i++)wait(50);
+        assert(!dir.exists("open-invalid") && launches==0);
         assert(dir.mkdir("open-41900") && dir.mkdir("open-42000"));
-        for(int i=0;i<20 && launches==0;i++)wait(50);
+        for(int i=0;i<60 && launches==0;i++)wait(50);
         assert(launches==1 && !requests.take(42000));
         const auto link=tmp.path()+"/unsafe";
         assert(QFile::link(path,link));
@@ -469,10 +471,41 @@ int main(int argc,char **argv){
     puts("Launch artwork, five real startup states, partial updates, blocked controls and X passed.");
     // Open a fourth view from the actual dashboard toolbar. The tap must
     // switch documents without leaking a click through the menu.
+    const auto beforeCustom=read("events").size();
+    auto customLog=[&](){return read("events").mid(beforeCustom);};
     Navigation custom;
     custom.legacy=false;
     custom.labels=QStringList{"Ground floor","Lighting","Library","Kitchen","Deck"};
     custom.first=1;
+    // Every destination has exactly one tap target, even for indices that
+    // also have a meaning as panel actions (tools, exit, page touch, etc.).
+    for(int pins:{1,2,3,9,64}){
+        Navigation many;
+        many.legacy=false;many.pins=pins;
+        for(int i=0;i<pins+64;++i)many.labels<<QString::number(i);
+        for(int active=0;active<many.count();++active){
+            const int visible=many.visible();
+            assert(many.hit(705,active)==20);
+            assert(many.hit((visible-1)*many.span()+5,active)==100+qMax(visible-1,active));
+            int ordered=0;
+            for(int slot=0;slot<many.count();++slot){
+                const int offset=slot-visible;
+                const int target=offset<0?many.hit(slot*many.span()+5,active):
+                    many.menuHit(many.row(offset%4).center(),offset/4,active);
+                if(active>=visible&&slot==visible-1)continue;
+                if(active>=visible&&ordered==active)++ordered;
+                assert(target==100+ordered++);
+            }
+        }
+    }
+    QFont original=app.font();
+    const QString name="Living room";
+    auto normal=Navigation::labelFont(original,name,500);
+    assert(normal.pixelSize()==29);
+    int limit=QFontMetrics(normal).horizontalAdvance(name)-1;
+    auto fitted=Navigation::labelFont(original,name,limit);
+    assert(fitted.pixelSize()<29 && QFontMetrics(fitted).horizontalAdvance(name)<=limit);
+    assert(Navigation::labelFont(original,QString(24,'W'),160).pixelSize()==25);
     owner=new Panel(&nextWelcome,QString::fromLocal8Bit(argv[1]),{},"sleep-seconds",route,wifi,custom);
     panel=next.findChild<QWidget*>("vineaV2");
     wait(430);
@@ -482,7 +515,15 @@ int main(int argc,char **argv){
     assert(popup.pixelColor(316,120)==QColor(Qt::white));
     tap(panel,316,120);
     wait(460);
-    assert(read("events").contains("resume 2 3")&&!read("events").contains("down 316 "));
+    assert(customLog().contains("resume 2 3")&&!customLog().contains("down 316 "));
+    const auto promoted=next.grab().toImage();
+    assert(promoted.pixelColor(450,10).lightness()<50);
+    assert(promoted.pixelColor(670,10)==QColor(Qt::white));
+    tap(panel,540,42);wait(80);
+    assert(!customLog().contains("resume 3 "));
+    tap(panel,700,42);wait(50);
+    tap(panel,316,120);wait(460);
+    assert(customLog().contains("resume 3 2"));
     tap(panel,1022,45);wait(120);
     QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
     assert(!owner && !panel);

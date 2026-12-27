@@ -56,7 +56,7 @@ with sync_playwright() as driver:
     page=ctx.new_page()
     page.set_default_timeout(2000)
     page.on("pageerror",lambda err:issues.append(str(err)))
-    page.on("request",lambda req:issues.append(req.url) if req.url.split("#")[0].split("?")[0]!=url else None)
+    page.on("request",lambda req:issues.append(req.url) if not req.url.startswith("blob:null/") and req.url.split("#")[0].split("?")[0]!=url else None)
     url=(ROOT/"index.html").as_uri()
     page.goto(url)
     check("first")
@@ -120,6 +120,11 @@ with sync_playwright() as driver:
     click("menu-page/1")
     click("preview-view/7")
     assert page.locator(".view-name").inner_text()=="Garage"
+    assert page.locator(".custom-label").all_text_contents()==["Home","Lights","Garage"]
+    click("more-links")
+    assert page.locator(".menu-item").first.inner_text()=="Energy"
+    click("goto-link/2")
+    assert page.locator(".custom-label").all_text_contents()==["Home","Lights","Energy"]
     click("leave-demo")
     preset=dict(version=1,first=0,includeViews=False,tabs=[
         dict(name=name,path="/test-panel/home",section=i+1,icon=key)
@@ -182,7 +187,11 @@ with sync_playwright() as driver:
     click("goto-link/3","tesla-tab")
     assert page.locator(".view-name").inner_text()=="Tesla"
     assert page.locator(".more-links").is_hidden()
-    assert page.locator(".overflow").get_attribute("aria-pressed")=="true"
+    assert page.locator(".custom-link[aria-pressed=true]").inner_text()=="Tesla"
+    click("more-links")
+    assert page.locator(".menu-item").first.inner_text()=="Scenes"
+    click("goto-link/2")
+    assert page.locator(".custom-label").all_text_contents()==["Studio & desk","Floor plan","Scenes"]
     click("leave-demo")
     click("edit-link/0")
     click("remove-link")
@@ -241,8 +250,27 @@ with sync_playwright() as driver:
         click(key)
         if key=="sleep":
             assert "Kobo default" in page.locator("#page").inner_text()
-            assert not page.locator("#gallery").count()
             check("sleep")
+            click("gallery","gallery-empty")
+            image=page.locator(".bar").screenshot()
+            with page.expect_file_chooser() as chooser:
+                page.click("[data-do=art-add]")
+            chooser.value.set_files([dict(name=f"Sample-{i}.png",mimeType="image/png",buffer=image) for i in range(7)])
+            expect(page.locator("#gallery button")).to_have_count(1)
+            click("art-page/0","gallery")
+            assert page.locator("#gallery img").count()==6
+            click("art-pick/1","gallery-selected")
+            click("art-save")
+            assert "Sample 1" in page.locator("#page").inner_text()
+            click("gallery")
+            assert page.locator('[data-do="art-pick/1"]').get_attribute("aria-pressed")=="true"
+            click("art-mode/1")
+            click("art-save")
+            assert "Random" in page.locator("#page").inner_text()
+            click("gallery")
+            click("art-mode/0")
+            click("art-save")
+            assert "Kobo default" in page.locator("#page").inner_text()
         click("settings")
     click("home")
     click("power")
@@ -311,10 +339,21 @@ with sync_playwright() as driver:
     assert page.locator(".views").evaluate("""el=>el.scrollWidth<=el.clientWidth+1 &&
       new Set([...el.children].map(b=>b.offsetTop)).size===1 &&
       [...el.children].every(b=>b.offsetWidth>=100 && b.offsetHeight>=100)""")
+    assert page.locator(".custom-label").all_text_contents()==["Floor plan","Scenes",label]
+    assert page.locator(".custom-label").last.evaluate("el=>getComputedStyle(el).fontSize==='27px' && el.scrollWidth>el.clientWidth")
     click("more-links")
+    assert page.locator(".menu-item").first.inner_text()=="Tesla"
+    click("menu-page/1")
+    click("menu-page/2")
     assert "Page 3 of 3" in page.locator(".menu-nav").inner_text()
     assert page.locator(".menu-item").count()==1
     assert page.locator(".more-links").evaluate("e=>e.scrollHeight<=e.clientHeight && e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().bottom<document.querySelector('#page').getBoundingClientRect().bottom")
+    assert page.locator(".menu-item").first.get_attribute("data-do")=="goto-link/10"
+    click("goto-link/10")
+    assert page.locator(".view-name").inner_text()=="Living room lighting 7"
+    click("more-links")
+    click("menu-page/1")
+    click("menu-page/2")
     click("goto-link/11")
     click("more-links")
     assert page.locator(".view-name").inner_text()==label

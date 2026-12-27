@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import native as n
+import sleep_images
+import base64
 
 def fixture(base):
     drive=base/'reader'
@@ -63,6 +65,8 @@ def patch_roundtrip(base,new,prior):
     slot=drive/n.SLOT
     n.install(drive,new,None,base/'setup','fresh')
     (drive/n.UPDATE).unlink()
+    (slot/'sleep-images').mkdir()
+    (slot/'sleep-images/preserved.jpg').write_text('fixture')
     (slot/'profile.json').write_text('fixture')
     (slot/'session.log').write_text('wake sample')
     (slot/'settings/sleep-seconds').write_text('600')
@@ -81,11 +85,25 @@ def patch_roundtrip(base,new,prior):
     assert (slot/'profile.json').read_text()=='fixture'
     assert (slot/'session.log').read_text()=='wake sample'
     assert (slot/'settings/sleep-seconds').read_text()=='600'
+    assert (slot/'sleep-images/preserved.jpg').read_text()=='fixture'
+    assert (drive/'.kobo/screensaver/picture.png').read_text()=='untouched'
 
 if __name__=='__main__':
     new=n.DEFAULT/'package'
     with tempfile.TemporaryDirectory() as tmp:
         base=Path(tmp).resolve()
+        reader=fixture(base/'gallery')
+        (reader/n.SLOT).mkdir(parents=True)
+        picture=base/'fixture.png'
+        picture.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="))
+        assert sleep_images.upload(reader,[picture])==(1,0)
+        assert sleep_images.upload(reader,[picture])==(0,1)
+        assert (reader/n.SLOT/'sleep-images/fixture.png').read_bytes()==picture.read_bytes()
+        picture.rename(base/'picture.png')
+        reject(lambda:sleep_images.upload(reader,[base/'picture.png']))
+        assert (reader/'.kobo/screensaver/picture.png').read_text()=='untouched'
+        picture.write_text('invalid')
+        reject(lambda:sleep_images.upload(reader,[picture]))
         dest=base/'saved'
         n.freeze(new,dest)
         reject(lambda:n.freeze(new,dest))
@@ -100,5 +118,8 @@ if __name__=='__main__':
             manifest[name]=n.digest(prior/name)
         (prior/'manifest.json').write_text(json.dumps(manifest))
         patch_roundtrip(base/'patch',dest,prior)
+        for prior_version in ['2.2.1','2.2.2']:
+            (prior/'VERSION').write_text(prior_version+'\n')
+            patch_roundtrip(base/prior_version,dest,prior)
         fresh(base/'new',dest)
     print('Synthetic USB fresh, interrupted install, patch, rollback and disable passed.')
