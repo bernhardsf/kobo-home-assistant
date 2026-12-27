@@ -1,43 +1,45 @@
-<p align="center"><img src="brand/kobo-home-assistant.svg" width="96" alt=""></p>
+<p align="center"><img src="brand/kobo-home-assistant.svg" width="84" alt="Kobo Home Assistant"></p>
+
+**Overview** · [Installation](docs/reader.md) · [Settings](docs/settings.md)
 
 # Kobo Home Assistant
 
-Use a Kobo Clara Colour as a touch controller for your existing Home Assistant dashboards. Open a view, adjust the frontlight, put the reader to sleep and return to the selected tab. You can still go back to Kobo Home to read a book.
+Turn a Kobo Clara Colour into a touch dashboard for Home Assistant. Dim a lamp, start a scene or check energy use. A short press puts the reader to sleep. Press again to return to the same tab. Choose **Kobo Home** to read a book.
+
+**[Download v2.2.4](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4)** · [Install on macOS](docs/reader.md) · [Set up tabs and sleep pictures](docs/settings.md)
 
 <p align="center">
-  <img src="docs/images/home.png" width="31%" alt="Native Home Assistant launcher">
-  <img src="docs/images/demo.png" width="31%" alt="Rooms in the simulated apartment">
-  <img src="docs/images/energy.png" width="31%" alt="Weekly energy chart in the demo">
+  <img src="docs/images/home.png" width="32%" alt="Open Home Assistant or return to Kobo Home">
+  <img src="docs/images/demo.png" width="32%" alt="See which rooms have lights on">
+  <img src="docs/images/light.png" width="32%" alt="Adjust individual lights in the living room">
 </p>
 
-*Native Qt screens rendered on a desktop with simulated data.*
+## 🐑 Try it first
 
-## 🐑 Try it offline
+Unzip the release and open [design/index.html](design/index.html) locally. Select **Try the demo**, choose **Evening** under **Scenes**, then check **Lighting**. The demo runs offline without an account or device commands.
 
-Open [design/index.html](design/index.html) from your local checkout in a desktop browser and select **Try the demo**. Explore four rooms, change lighting scenes or try the energy chart. The [preview](design/README.md) simulates sign-in and device actions. No reader, password or server required.
+<p align="center">
+  <img src="docs/images/scenes.png" width="32%" alt="Choose a lighting scene">
+  <img src="docs/images/climate.png" width="32%" alt="Adjust the demo temperature">
+  <img src="docs/images/energy.png" width="32%" alt="Review seven days of sample energy use">
+</p>
 
-## 🏠 Bring your dashboard
+*These are desktop captures of the native Kobo interface with sample data. Your live dashboard comes from Home Assistant.*
 
-| Mode | What you see |
-| --- | --- |
-| Standard | Your Home Assistant view with its own navigation |
-| Custom tabs | [Import or edit up to 64 tabs](design/tabs.md). Three stay in the header. **⋮** shows the rest and optional dashboard views |
-| Demo | A sample apartment with lights, scenes, climate and energy data |
+## 🏠 Connect your home
 
-Home Assistant controls each view’s layout and permissions. Choose a compact view there if you want to hide its sidebar. The header shows Wi-Fi status. Tap **Battery** for brightness, light timeout, sleep timer, 24-hour charge history and app version. Press **×** to leave the dashboard.
+1. Join Wi-Fi. On the Kobo launcher tap **Connect Home Assistant**.
+2. Enter the server address, such as `https://ha.example.org`. Leave the dashboard path for the next screen. Tap **Test connection**, then **Sign in to Home Assistant**.
+3. Choose **Standard** for your existing navigation or **Custom tabs** for a compact header. Tap **Save dashboard** and **Open Home Assistant**.
 
-## 🔋 Power modes
+## 🤖 Design a Kobo view with an agent
 
-Tap **P**, **B** or **E** beside Wi-Fi to choose [Performance, Balanced or Eco](docs/runtime.md#battery-modes). Balanced keeps the dashboard live. Eco pauses updates after five idle minutes. Tap once to reconnect.
+Give Copilot or another coding agent the [project instructions](AGENTS.md) and this prompt.
 
-## 🛠️ Developer preview · v2.2.2
+> Create a separate portrait view for my Kobo. Keep the regular dashboard unchanged. Use large touch targets, high contrast and a fixed control area so selecting a light never scrolls the page. Preserve existing permissions. Test with simulated devices.
 
-This build targets **Clara Colour 0393**, firmware **6.1.286258**, [KOBrowser 0.1.0](https://github.com/avoloshko/KOBrowser) and [NickelMenu](https://github.com/pgaskin/NickelMenu). Other firmware and devices are unverified. The reader software includes a native plugin. Back up your reader before testing.
+## 🧪 Compatibility
 
-- [Build and test](docs/development.md) on macOS, including the offline browser and USB simulations.
-- [Install and recover](docs/reader.md) on the supported reader. Physical testing of this standalone build is pending.
-- [How it works](docs/runtime.md) covers login, sleep, Wi-Fi, rendering and troubleshooting.
+Tested an upgrade from v2.2.0 on Clara Colour 0393, firmware 6.1.286258. Fresh installation and rollback tested on simulated USB storage only.
 
-Use a dedicated, limited Home Assistant account and a trusted HTTPS server. Anyone with USB storage access may be able to copy a session. See [account safety](docs/reader.md#account-safety) before signing in.
-
-Independent community project. The [MIT license](LICENSE) covers this repository. Kobo firmware, browser, SDK and Home Assistant are separate projects.
+Independent community project · [MIT license](LICENSE)
