@@ -22,7 +22,7 @@ func desktopPipe(t *testing.T, test func(*bridge)) {
 	if exe == "" {
 		t.Skip("CHROME not specified")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, "--headless", "--remote-debugging-pipe",
 		"--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions",
@@ -34,7 +34,14 @@ func desktopPipe(t *testing.T, test func(*bridge)) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer w.Close()
+	defer func() {
+		// Closing the command pipe ends this test browser even if the
+		// enrollment goroutine is still attaching. Leave its session alone.
+		w.Close()
+		if cmd.Process != nil {
+			cmd.Wait()
+		}
+	}()
 	in, out, e := os.Pipe()
 	if e != nil {
 		t.Fatal(e)
@@ -47,11 +54,6 @@ func desktopPipe(t *testing.T, test func(*bridge)) {
 	r.Close()
 	out.Close()
 	b := &bridge{in: bufio.NewReader(in), out: w}
-	defer func() {
-		b.session = ""
-		b.send("Browser.close", obj{})
-		cmd.Wait()
-	}()
 	test(b)
 }
 

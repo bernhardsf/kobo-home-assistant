@@ -21,6 +21,7 @@ func TestBrowserSignIn(t *testing.T) {
 	if err := os.WriteFile(marker, []byte("1"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	pageReady := make(chan struct{}, 1)
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/auth/authorize":
@@ -34,7 +35,14 @@ func TestBrowserSignIn(t *testing.T) {
         location.href=query.get('redirect_uri')+'?code=sample-code&state='+query.get('state');
       }
    };
+   fetch('/fixture-ready');
    </script>`)
+		case "/fixture-ready":
+			select {
+			case pageReady <- struct{}{}:
+			default:
+			}
+			w.WriteHeader(http.StatusNoContent)
 		case "/auth/token":
 			if r.FormValue("code") != "sample-code" {
 				t.Error("wrong code")
@@ -59,20 +67,33 @@ func TestBrowserSignIn(t *testing.T) {
 		defer r.Close()
 		defer w.Close()
 		done := make(chan struct{})
+		stop := make(chan struct{})
+		defer close(stop)
 		go func() {
 			defer close(done)
 			if _, err := fmt.Fprintln(w, "resume 1 0"); err != nil {
 				return
 			}
+			// Cold Chrome startup on CI can take longer than the entire
+			// input budget. Wait for the mock page to install its handler.
+			select {
+			case <-pageReady:
+			case <-stop:
+				return
+			}
 			for i := 0; i < 150; i++ {
-				time.Sleep(50 * time.Millisecond)
+				select {
+				case <-stop:
+					return
+				case <-time.After(50 * time.Millisecond):
+				}
 				if _, err := fmt.Fprint(w, "key Backspace\nkey Backspace\nkey Backspace\nkey a\nkey b\nkey c\n"); err != nil {
 					return
 				}
 			}
 		}()
 		if result := runEnrollment(b, auth, done, root, marker, r, func() string { return "" }); result != "closed" {
-			t.Fatal("sign-in failed", result, log.String())
+			t.Fatal("sign-in failed", result)
 		}
 		if strings.Contains(log.String(), "sample-") {
 			t.Fatal("logged credential")
