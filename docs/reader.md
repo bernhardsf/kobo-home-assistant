@@ -4,17 +4,19 @@
 
 # Install on a Clara Colour
 
-**Before you start** · Use a Mac with Python 3.10+, a USB data cable and a Clara Colour **0393** on firmware **6.1.286258**. Back up the reader privately and leave at least 48 MiB free. This installs a native plugin. Stop if the model or firmware differs.
+**Before you start** · You’ll need Python 3.10+, a USB data cable and a Clara Colour **0393** on firmware **6.1.286258**. Back up the reader privately and leave at least 48 MiB free. This installs a native plugin. Stop if the model or firmware differs.
+
+**Computer requirements** · The prebuilt installer uses the Python standard library. We tested macOS with a reader and Linux with simulated storage. On both, mount the reader directly at `/Volumes/KOBOeReader` with write access. The installer rejects symlinks. The source build instructions below cover macOS.
 
 ## 📦 1. Prepare the reader
 
 - Join Wi-Fi. If needed, install [NickelMenu for Qt 6](https://github.com/nicoverbruggen/NickelMenu/releases) by placing its `Kobo.tgz` in `.kobo/`. Eject and let it finish. Then extract [kobrowser-kobo-0.1.0.zip](https://github.com/avoloshko/KOBrowser/releases/tag/v0.1.0) to the Kobo drive root. Verify browser touch and exit.
-- Download **Kobo-Home-Assistant-v2.2.4.zip** from the [release](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4). Choose the installer ZIP with the compiled plugin. To verify it, download `SHA256SUMS` to the same folder and run `shasum -a 256 -c SHA256SUMS` there. Look for `OK`, then unzip on your Mac.
+- Download **Kobo-Home-Assistant-v2.2.4.zip** from the [release](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4). Choose the installer ZIP with the compiled plugin. To verify it, download `SHA256SUMS` to the same folder and run `shasum -a 256 -c SHA256SUMS` there. Look for `OK`, then unzip on your computer.
 - Close the dashboard with **×**. Connect USB, tap **Connect** and confirm the volume is `/Volumes/KOBOeReader`.
 
 ## 🔌 2. Install from Terminal
 
-If you unzipped in Downloads, open Terminal and run
+If you unzipped in Downloads, open a terminal and run
 
 ~~~sh
 cd ~/Downloads/Kobo-Home-Assistant-v2.2.4
@@ -30,7 +32,7 @@ Resolve any mismatch before continuing. Once the check passes, choose **one** co
 
 For upgrades, replace the example path with the **original** folder, such as `/path/to/old/build/v2.2.0/release`. Keep this ZIP and the USB backup under `build/v2.2.4/` for recovery.
 
-Wait for **USB read-back passed**. Eject in Finder, unplug and let the update finish. Restart the reader. Open **NickelMenu → Home Assistant**. Confirm **v2.2.4** at the bottom of the launcher or in **Settings → System**.
+Wait for **USB read-back passed**. Eject the reader, unplug and let the update finish. Restart the reader. Open **NickelMenu → Home Assistant**. Confirm **v2.2.4** at the bottom of the launcher or in **Settings → System**.
 
 <p align="center">
   <img src="images/welcome.png" width="32%" alt="First launch with Connect Home Assistant and Try the demo">

@@ -6,7 +6,7 @@
 
 Turn a Kobo Clara Colour into a touch dashboard for Home Assistant. Dim a lamp, start a scene or check energy use. A short press puts the reader to sleep. Press again to return to the same tab. Choose **Kobo Home** to read a book.
 
-**[Download v2.2.4](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4)** · [Install on macOS](docs/reader.md) · [Set up tabs and sleep pictures](docs/settings.md)
+**[Download v2.2.4](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4)** · [Installation](docs/reader.md) · [Set up tabs and sleep pictures](docs/settings.md)
 
 <p align="center">
   <img src="docs/images/home.png" width="32%" alt="Open Home Assistant or return to Kobo Home">
@@ -31,6 +31,17 @@ Unzip the release and open [design/index.html](design/index.html) locally. Selec
 1. Join Wi-Fi. On the Kobo launcher tap **Connect Home Assistant**.
 2. Enter the server address, such as `https://ha.example.org`. Leave the dashboard path for the next screen. Tap **Test connection**, then **Sign in to Home Assistant**.
 3. Choose **Standard** for your existing navigation or **Custom tabs** for a compact header. Tap **Save dashboard** and **Open Home Assistant**.
+
+## 💡 A custom dashboard on the Clara Colour
+
+This fictional apartment has ten lamps and a Nest thermostat. Tap a bulb on the floor plan to adjust brightness and color without scrolling. Switch to **Scenes** to choose a preset for a room or a single lamp.
+
+<p align="center">
+  <img src="docs/images/custom-floor.png" width="48%" alt="Fictional floor plan with a Nest thermostat, ten lamps and color controls for Kitchen 1">
+  <img src="docs/images/custom-scenes.png" width="48%" alt="Scenes grouped by room with separate controls for the bedroom lights and individual lamps">
+</p>
+
+*Native 1072 × 1448 preview with simulated device states. The home layout and scene controls come from a separately configured dashboard.*
 
 ## 🤖 Design a Kobo view with an agent
 

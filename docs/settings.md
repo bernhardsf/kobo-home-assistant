@@ -44,7 +44,7 @@ Tap the battery or letter beside Wi-Fi for quick controls. **Use Performance whi
   <img src="images/gallery-selected.png" width="32%" alt="Choose one picture and save">
 </p>
 
-1. Back up your pictures. Connect USB and run [Add sleep images.command](../Add%20sleep%20images.command) on your Mac, or copy files to `.adds/kobrowser/v2/sleep-images/`. Use PNG or JPEG, ideally **1072 × 1448**, up to 12 MP and 16 MB each.
+1. Back up your pictures. Connect USB and run [Add sleep images.command](../Add%20sleep%20images.command) on your Mac. On any computer, you can also copy files directly to `.adds/kobrowser/v2/sleep-images/`. Use PNG or JPEG, ideally **1072 × 1448**, up to 12 MP and 16 MB each.
 2. Eject. Open **Sleep & power → Sleep screen**. Choose **Random**, tap a favorite for **One image**, or restore **Kobo default**. Tap **Save**. Save Random again after adding pictures.
 
 Kobo chooses from `.kobo/screensaver/` and may repeat a picture. The gallery moves unused pictures back to the app folder. This also affects sleep while reading. If you only see “Sleeping”, enable **Show current read** and full-screen covers and leave a book in progress.
