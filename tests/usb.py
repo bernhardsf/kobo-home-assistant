@@ -103,7 +103,7 @@ def removal(base, package, _sync):
     (slot/'sleep-images/art.jpg').write_bytes(b'art')
     (slot/'tabs-export.json').write_text('[]')
     (slot/'settings/language').write_text('de')
-    for name in ('session-' + 'a'*32, 'profile.json', 'session.1.log'):
+    for name in ('session-' + 'a'*32, 'profile.json', 'session.1.log', 'entry.log'):
         (slot/name).write_bytes(b'private')
     extra = drive/n.NM/'other'
     extra.write_bytes(b'other')

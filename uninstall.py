@@ -16,7 +16,7 @@ PARKED = n.APP + '.kha-removing'
 PLUGIN = '/usr/local/Kobo/imageformats/' + n.PLUGIN
 KEEP = {'settings', 'sleep-images', 'tabs.json', 'tabs-export.json'}
 RUNTIME = {*n.FILES, 'enabled', 'queued.sha256', 'show-home.sh', 'profile.json',
-           'legacy-origin', '.DS_Store'}
+           'legacy-origin', 'entry.log', '.DS_Store'}
 
 
 def finish_menu(package):
