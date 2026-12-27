@@ -16,7 +16,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace Trial {
+namespace KoboHA {
 inline QByteArray preference(const QString &path){
     QFile f(path);
     if(!f.open(QIODevice::ReadOnly)||f.size()>65536)return {};

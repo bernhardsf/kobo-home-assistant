@@ -41,7 +41,7 @@ func guardReason() string {
 // resolved name for the framebuffer adapter. Reject aliases of the leaf.
 func sessionDir(root, dir string, cwd os.FileInfo) (string, string) {
 	name := filepath.Base(dir)
-	if !filepath.IsAbs(dir) || !strings.HasPrefix(name, "vinea-v2-") || len(name) == len("vinea-v2-") {
+	if !filepath.IsAbs(dir) || !strings.HasPrefix(name, "kobo-ha-") || len(name) == len("kobo-ha-") {
 		return "", "ram-name"
 	}
 	parent, err := filepath.EvalSymlinks(root)

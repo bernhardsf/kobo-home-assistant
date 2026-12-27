@@ -25,7 +25,7 @@
    const main=card?.querySelector("main[popover]");
    if(!kioskPage() || !main?.isConnected || !main.matches(":popover-open") ||
       card.querySelectorAll("nav button").length!==3 || !card.querySelector(".pin") ||
-      !card.querySelector("vinea-light-slider")?.shadowRoot?.querySelector("input") ||
+      !card.querySelector(sliderTag)?.shadowRoot?.querySelector("input") ||
       main.getBoundingClientRect().height<=0)return false;
    nativeLayout(card);
    syncTab(card);
@@ -62,7 +62,7 @@
  }
  function locate(root,depth){
    if(!root || !depth)return false;
-   if(attachPanel(root.querySelector("vinea-kobo")?.shadowRoot))return true;
+   if(attachPanel(root.querySelector(panelTag)?.shadowRoot))return true;
    for(const el of root.querySelectorAll("*"))
      if(el.shadowRoot && locate(el.shadowRoot,depth-1))return true;
    return false;

@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace Trial {
+namespace KoboHA {
 // NickelMenu requests the native Home screen through a fixed script.
 // Watch a private RAM directory, never the USB volume. Coalesce duplicate
 // requests and remove expired ones, including those delayed by suspend.
@@ -44,7 +44,7 @@ public:
 inline QWidget *launchPage(){
     auto root=QApplication::activeWindow();
     if(!usable(root))return nullptr;
-    for(auto page:root->findChildren<QWidget*>("vineaWelcome")){
+    for(auto page:root->findChildren<QWidget*>("koboHaWelcome")){
         if(!usable(page->parentWidget()))continue;
         if(page->isHidden())page->show();
         if(usable(page))return page;

@@ -13,21 +13,21 @@ import native as n
 
 MENU = n.NM + 'kobo-home'
 PARKED = n.APP + '.kha-removing'
-PLUGIN = '/usr/local/Kobo/imageformats/' + n.PLUGIN
+PLUGIN_DIR = '/usr/local/Kobo/imageformats/'
 KEEP = {'settings', 'sleep-images', 'tabs.json', 'tabs-export.json'}
 RUNTIME = {*n.FILES, 'enabled', 'queued.sha256', 'show-home.sh', 'profile.json',
            'legacy-origin', 'entry.log', '.DS_Store'}
 
 
-def finish_menu(package):
-    # Qt 6 extracts this one file on the system partition, inaccessible over USB.
-    # Keep the old menu filename occupied until cleanup so fresh refuses overlap.
-    with tarfile.open(package / 'Kobo.tgz', 'r:gz') as archive:
-        with archive.extractfile('imageformats/' + n.PLUGIN) as stream:
-            checksum = hashlib.sha256(stream.read()).hexdigest()
+def finish_menu(package, installed=None):
+    # Qt extracts this file on the system partition, inaccessible over USB.
+    name, data = n.plugin_file(package)
+    target = installed or name
+    n.require(target == name or (name == n.PLUGIN and n.legacy_plugin(target)), 'Unknown plugin location')
+    checksum = hashlib.sha256(data).hexdigest()
     return (
         'menu_item:main:Finish uninstall:cmd_output:8000:'
-        f'set -e; p={PLUGIN}; m=/mnt/onboard/{MENU}; '
+        f'set -e; p={PLUGIN_DIR}{target}; m=/mnt/onboard/{MENU}; '
         f'test ! -e /mnt/onboard/{n.SLOT.rstrip("/")}; test ! -e /mnt/onboard/{PARKED}; '
         'test ! -L "$p"; test -f "$m"; '
         'if test -e "$p"; then test -f "$p"; '
@@ -70,18 +70,21 @@ def inspect(drive, package):
     version = (package / 'VERSION').read_text().strip()
     n.require(version in json.loads((n.HERE / 'versions.json').read_text()), 'Unknown release')
     hashes = n.release(package, version)
-    finish = finish_menu(package)
     slot, menu, parked = drive / n.SLOT, drive / MENU, drive / PARKED
     n.require(not menu.is_symlink() and not parked.is_symlink(), 'Unexpected removal link')
-    n.require(not (drive / n.NM / 'vinea-tabs').exists(), 'Another launcher is installed')
+    n.require(not n.other_launcher(drive), 'Another launcher is installed')
     entry = menu.read_bytes() if menu.exists() else None
     if not slot.exists():
+        # After parking the app the receipt can be gone. Reconstruct and
+        # compare the entire command before accepting a pending removal.
+        path = (entry or b'').partition(('p=' + PLUGIN_DIR).encode())[2].partition(b';')[0]
+        finish = finish_menu(package, path.decode())
         n.require(entry == finish, 'No matching installation or pending removal')
         return finish, parked if parked.exists() else None
     n.require(not parked.exists(), 'Inspect the previous interrupted uninstall first.')
     for name in ('enabled', 'show-home.sh', 'queued.sha256'):
         n.require(not (slot / name).is_symlink(), 'Unexpected launcher link')
-    n.current(drive, hashes)
+    finish = finish_menu(package, n.current(drive, hashes))
     n.require((slot / 'show-home.sh').read_bytes() == (package / 'launch/show-home.sh').read_bytes(),
               'Unknown launcher script')
     enabled = slot / 'enabled'

@@ -1,9 +1,8 @@
 #include "toolbar.h"
-#include "entry.h"
 #include "primary.h"
 #include <cassert>
 #include <cstdio>
-using namespace Trial;
+using namespace KoboHA;
 
 static void wait(int ms){
     QEventLoop loop;
@@ -122,7 +121,7 @@ int main(int argc,char **argv){
     QWidget home(&root);
     home.setGeometry(root.rect());
     Welcome welcome(&home);
-    welcome.setObjectName("vineaWelcome");
+    welcome.setObjectName("koboHaWelcome");
     welcome.setGeometry(root.rect());
     root.show();
     root.activateWindow();
@@ -186,7 +185,7 @@ int main(int argc,char **argv){
     assert(timer.tick(412001,route)==WifiActivity::Started && updates==10);
     updates=0;
     QPointer<Panel> owner=new Panel(&welcome,QString::fromLocal8Bit(argv[1]),{},"sleep-seconds",route,wifi);
-    QPointer<QWidget> panel=root.findChild<QWidget*>("vineaV2");
+    QPointer<QWidget> panel=root.findChild<QWidget*>("koboHaPanel");
     assert(panel);
     for(int i=0;i<60 && !read("events").contains("resume 1 0");i++)wait(50);
     wait(150);
@@ -276,7 +275,7 @@ int main(int argc,char **argv){
     wait(520);
     assert(panel && !panel->isVisible());
     QWidget replacement(&root);
-    replacement.setObjectName("vineaWelcome");
+    replacement.setObjectName("koboHaWelcome");
     replacement.setGeometry(root.rect());
     replacement.show();
     wait(580);
@@ -299,11 +298,11 @@ int main(int argc,char **argv){
     QWidget next;
     next.resize(1072,1448);
     QWidget nextWelcome(&next);
-    nextWelcome.setObjectName("vineaWelcome");
+    nextWelcome.setObjectName("koboHaWelcome");
     nextWelcome.setGeometry(next.rect());
     next.show();next.activateWindow();
     wait(670);
-    panel=next.findChild<QWidget*>("vineaV2");
+    panel=next.findChild<QWidget*>("koboHaPanel");
     assert(panel && next.childAt(520,650)==panel);
     assert(read("events").count("started")==1 && read("events").endsWith(" 2"));
     // An explicit disconnection during wake overrides the brief grace period.
@@ -338,7 +337,7 @@ int main(int argc,char **argv){
     assert(marker.open(QIODevice::WriteOnly));
     marker.close();
     owner=new Panel(&nextWelcome,QString::fromLocal8Bit(argv[1]));
-    panel=next.findChild<QWidget*>("vineaV2");
+    panel=next.findChild<QWidget*>("koboHaPanel");
     for(int i=0;i<60 && read("events").count("started")<2;++i)wait(50);
     wait(150);
     auto retryButton=[&](){return next.grab().toImage().pixelColor(755,14)==QColor(Qt::black);};
@@ -382,7 +381,7 @@ int main(int argc,char **argv){
     assert(settings.save("0") && !settings.timer.isActive());
     assert(IdleSleep(power,"sleep-seconds").seconds==0);
     owner=new Panel(&nextWelcome,QString::fromLocal8Bit(argv[1]),power,"sleep-seconds");
-    panel=next.findChild<QWidget*>("vineaV2");
+    panel=next.findChild<QWidget*>("koboHaPanel");
     for(int i=0;i<60 && read("events").count("started")<4;++i)wait(50);
     wait(150);
     tap(panel,MODE_X+15,45);
@@ -432,7 +431,7 @@ int main(int argc,char **argv){
     setStep(1);
     linked=false;
     owner=new Panel(&nextWelcome,QString::fromLocal8Bit(argv[1]),{},"sleep-seconds",route,wifi);
-    panel=next.findChild<QWidget*>("vineaV2");
+    panel=next.findChild<QWidget*>("koboHaPanel");
     wait(300);
     auto readStep=[&](int n){
         const auto screen=next.grab().toImage();
@@ -507,7 +506,7 @@ int main(int argc,char **argv){
     assert(fitted.pixelSize()<29 && QFontMetrics(fitted).horizontalAdvance(name)<=limit);
     assert(Navigation::labelFont(original,QString(24,'W'),160).pixelSize()==25);
     owner=new Panel(&nextWelcome,QString::fromLocal8Bit(argv[1]),{},"sleep-seconds",route,wifi,custom);
-    panel=next.findChild<QWidget*>("vineaV2");
+    panel=next.findChild<QWidget*>("koboHaPanel");
     wait(430);
     tap(panel,700,42);
     wait(50);
@@ -527,21 +526,5 @@ int main(int argc,char **argv){
     tap(panel,1022,45);wait(120);
     QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
     assert(!owner && !panel);
-    TrialButton button(&nextWelcome);
-    int launches=0;
-    QObject::connect(&button,&QPushButton::clicked,[&]{++launches;});
-    QTouchDevice device;
-    device.setType(QTouchDevice::TouchScreen);
-    auto touch=[&](QEvent::Type type,int x){
-        auto action=type==QEvent::TouchBegin?Qt::TouchPointPressed:Qt::TouchPointReleased;
-        QTouchEvent::TouchPoint point(1);
-        point.setState(action);point.setPos(QPointF(x,25));
-        QTouchEvent ev(type,&device,Qt::NoModifier,action,{point});
-        QApplication::sendEvent(&button,&ev);
-    };
-    touch(QEvent::TouchBegin,25);touch(QEvent::TouchEnd,300);
-    assert(launches==0);
-    touch(QEvent::TouchBegin,25);touch(QEvent::TouchEnd,25);
-    assert(launches==1);
-    puts("Qt offscreen passed: v1 header pixels on three tabs, direct launch touch, stacked welcome, prompt, window replacement, RAM paint, tab, touch offset, warm restores, early retry blocked, local stop, retry, crash and exit.");
+    puts("Qt offscreen passed: v1 header pixels on three tabs, stacked welcome, prompt, window replacement, RAM paint, tab, touch offset, warm restores, early retry blocked, local stop, retry, crash and exit.");
 }

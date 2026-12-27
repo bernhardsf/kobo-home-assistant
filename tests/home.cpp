@@ -1,6 +1,6 @@
 #include "home.h"
 #include <cassert>
-using namespace Trial;
+using namespace KoboHA;
 static void wait(int ms=25){
     QEventLoop loop;
     QTimer::singleShot(ms,&loop,&QEventLoop::quit);
@@ -67,7 +67,12 @@ int main(int argc,char **argv){
     }
     assert(persist(live+"other.txt","keep"));
     assert(persist(library+"._1.png","ignore"));
+    assert(persist(local+"queued.sha256",QByteArray(64,'a')+"  libsample-runtime-v2.so\n"));
+    assert(picture.save(library+"sample-sunset.jpg"));
     Gallery gallery;gallery.scan(local);
+    assert(gallery.items.last().title()=="Sunset");
+    assert(QFile::remove(library+"sample-sunset.jpg"));
+    gallery.scan(local);
     assert(gallery.items.size()==7&&gallery.mode==Gallery::Single&&gallery.selected==0);
     assert(!gallery.thumbnail(6).isNull());
     home=new Home(&root,local);wait();

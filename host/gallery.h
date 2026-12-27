@@ -6,7 +6,7 @@
 #include <QSet>
 #include <QVector>
 
-namespace Trial {
+namespace KoboHA {
 // Nickel already chooses a random file from .kobo/screensaver. Switch
 // membership only on Save. There is no timer or filesystem work at sleep.
 struct Gallery {
@@ -15,12 +15,13 @@ struct Gallery {
         QString name;
         bool active;
         qint64 size,stamp;
+        QString prefix;
         bool operator==(const Item &b)const{
             return name==b.name&&active==b.active&&size==b.size&&stamp==b.stamp;
         }
         QString title()const{
             auto label=QFileInfo(name).completeBaseName();
-            if(label.startsWith("vinea-"))label.remove(0,6);
+            if(!prefix.isEmpty() && label.startsWith(prefix))label.remove(0,prefix.size());
             label.replace('-',' ').replace('_',' ');
             for(int i=0;i<label.size();++i)
                 if(!i||label.at(i-1).isSpace())label[i]=label.at(i).toUpper();
@@ -54,6 +55,14 @@ struct Gallery {
         if(QFileInfo(kobo).canonicalFilePath()!=kobo){
             error="Unexpected Kobo storage link.";return;
         }
+        // Older installations used a shared prefix for custom artwork.
+        QString prefix;
+        QFile receipt(base+"queued.sha256");
+        if(receipt.open(QIODevice::ReadOnly)){
+            const auto slot=QString::fromLatin1(receipt.read(160)).trimmed().section("  ",1,1);
+            if(slot.startsWith("lib") && slot.endsWith("-runtime-v2.so"))
+                prefix=slot.mid(3).section('-',0,0)+"-";
+        }
         int active=0;
         QSet<QString> names;
         for(const auto &folder:{live,library}){
@@ -77,7 +86,7 @@ struct Gallery {
                     error="Check duplicate names or links in both folders.";return;
                 }
                 names.insert(name.toCaseFolded());
-                items.append(Item{name,folder==live,file.size(),file.lastModified().toMSecsSinceEpoch()});
+                items.append(Item{name,folder==live,file.size(),file.lastModified().toMSecsSinceEpoch(),prefix});
                 if(folder==live)++active;
             }
         }

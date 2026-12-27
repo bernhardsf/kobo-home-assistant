@@ -161,6 +161,21 @@ func (s settings) url(tab int) string {
 	}
 	return s.urlFor(s.Path, tab)
 }
+
+// A migrated installation keeps the original component namespace on its
+// three-section dashboard. Never inject an unchecked name into a selector.
+var previousCard = regexp.MustCompile(`^[0-9a-f]{64}  lib([a-z][a-z0-9]{0,31})-runtime-v2\.so$`)
+
+func cardPrefix(root string) string {
+	raw, err := readSmall(filepath.Join(root, "queued.sha256"))
+	if err == nil {
+		if match := previousCard.FindStringSubmatch(strings.TrimSpace(string(raw))); match != nil {
+			return match[1]
+		}
+	}
+	return "kha"
+}
+
 func (s settings) script() string {
 	var views []string
 	var sections []int
@@ -168,7 +183,7 @@ func (s settings) script() string {
 		views = append(views, s.url(i))
 		sections = append(sections, s.section(i))
 	}
-	data, _ := json.Marshal(obj{"origin": s.Origin, "views": views, "sections": sections, "includeViews": s.Mode == "custom" && s.IncludeViews, "private": s.private(), "warning": s.Warnings == nil || *s.Warnings})
+	data, _ := json.Marshal(obj{"cardPrefix": cardPrefix(app), "origin": s.Origin, "views": views, "sections": sections, "includeViews": s.Mode == "custom" && s.IncludeViews, "private": s.private(), "warning": s.Warnings == nil || *s.Warnings})
 	return string(data)
 }
 func readSmall(path string) ([]byte, error) {

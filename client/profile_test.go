@@ -162,3 +162,21 @@ func TestEnrollment(t *testing.T) {
 		t.Fatal("signed out")
 	}
 }
+
+func TestCardPrefix(t *testing.T) {
+	root := t.TempDir()
+	hash := strings.Repeat("a", 64)
+	for line, want := range map[string]string{
+		hash:                                "kha",
+		hash + "  libsample-runtime-v2.so":  "sample",
+		hash + "  libbad,tag-runtime-v2.so": "kha",
+		"bad  libother-runtime-v2.so":       "kha",
+	} {
+		if err := os.WriteFile(filepath.Join(root, "queued.sha256"), []byte(line+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := cardPrefix(root); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+}

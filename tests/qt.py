@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(build.HERE/'host',host)
     for file in list(host.glob('*.h'))+[host/'plugin.cpp',build.HERE/'launch/show-home.sh']:
         src=file.read_text().replace('/mnt/onboard',str(work)+'/usb')
-        src=src.replace('/tmp/vinea-open-v2',str(work)+'/requests').replace('/proc/uptime',str(work)+'/uptime')
+        src=src.replace('/tmp/kobo-ha-open',str(work)+'/requests').replace('/proc/uptime',str(work)+'/uptime')
         (host/file.name).write_text(src)
     app=work/'usb/.adds/kobrowser'
     slot=app/'v2'
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy2(fake,slot/'panel')
     shutil.copyfile(host/'show-home.sh',slot/'show-home.sh')
     with (app/'bin/content_shell').open('wb') as f:f.truncate(121829916)
-    src=(host/'plugin.cpp').read_text().split('class VineaTrialPlugin')[0]
+    src=(host/'plugin.cpp').read_text().split('class KoboHomeAssistantPlugin')[0]
     (work/'entry.cpp').write_text(src+(here/'entry.cpp').read_text())
     build.run(qt/'bin/moc',here/'entry.cpp','-o',work/'entry.moc')
     build.run('clang++','-I'+str(host),*flags,work/'entry.cpp',*libs,'-o',work/'entry')

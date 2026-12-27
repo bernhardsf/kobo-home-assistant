@@ -34,7 +34,7 @@ func command(tmp string) *exec.Cmd {
 	cmd.Env = []string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "HOME=" + tmp, "TMPDIR=" + tmp,
 		"FONTCONFIG_FILE=" + app + "/fonts.conf", "XDG_CACHE_HOME=" + tmp,
 		"FBDEV_DEVICE=" + tmp + "/panel.fb", "FBDEV_EINK_LIB=" + app + "/private.so", "FBDEV_BAR=0",
-		"FBDEV_GRAB_TOUCH=0", "VINEA_FRAME_READY=" + tmp + "/frame", "VINEA_INPUT_BLOCKED=" + tmp + "/isolated"}
+		"FBDEV_GRAB_TOUCH=0", "KOBO_HA_FRAME_READY=" + tmp + "/frame", "KOBO_HA_INPUT_BLOCKED=" + tmp + "/isolated"}
 	cmd.SysProcAttr = processGroup()
 	return cmd
 }

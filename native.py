@@ -1,6 +1,7 @@
 """Offline package checks and reversible USB installation on a Clara Colour."""
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,49 @@ def require(ok,message):
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+# Historical names are accepted only from a verified old package or receipt.
+# Pin the exact names so an archive cannot redirect an update or removal.
+OLD_PLUGIN_SHA = '15460e2b2995cb00a8e0a073922cbc316aa845e2b87ec01d40434cfac89f1804'
+OLD_SCRIPT_SHA = 'ceb37d3c6decf3307fdc5311e6f3c3a9de9d0f52ae2a3a98138b7efb19a7b275'
+OLD_MENU_SHA = 'ac8ed9009b5ac2fbc75d1c1c765cc2a21524a8dda01c13390b64886ae7004812'
+
+
+def legacy_plugin(name):
+    return hashlib.sha256(name.encode()).hexdigest() == OLD_PLUGIN_SHA
+
+
+def other_launcher(drive):
+    return any(hashlib.sha256(p.name.lower().encode()).hexdigest() == OLD_MENU_SHA
+               for p in (drive/NM).iterdir())
+
+
+def plugin_file(pkg):
+    with tarfile.open(pkg/'Kobo.tgz', 'r:gz') as archive:
+        members = archive.getmembers()
+        require(len(members) == 1 and members[0].isfile() and members[0].mode == 0o755,
+                'Only the separate v2 Qt plugin is allowed')
+        member = members[0]
+        name = member.name.removeprefix('imageformats/')
+        require(member.name == 'imageformats/' + name and (name == PLUGIN or legacy_plugin(name)),
+                'Unexpected plugin path')
+        return name, archive.extractfile(member).read()
+
+
+def plugin_update(pkg, installed):
+    # Nickel extracts over the old path. Installing a second .so would load
+    # two copies at startup. Keep the released binary and change only its path.
+    name, data = plugin_file(pkg)
+    if name == installed:
+        return (pkg/'Kobo.tgz').read_bytes()
+    require(name == PLUGIN and legacy_plugin(installed), 'Incompatible plugin location')
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode='w:gz', format=tarfile.USTAR_FORMAT) as archive:
+        entry = tarfile.TarInfo('imageformats/' + installed)
+        entry.mode, entry.size = 0o755, len(data)
+        archive.addfile(entry, io.BytesIO(data))
+    return buf.getvalue()
+
+
 def validate(pkg):
     hashes=json.loads((pkg/'manifest.json').read_text())
     require(set(hashes)==set(FILES)|{'Kobo.tgz'},'Unexpected manifest')
@@ -40,20 +84,20 @@ def validate(pkg):
         require(data[:6]==b'\x7fELF\x01\x01' and data[18:20]==b'\x28\x00','Expected ARM Linux')
     for name in ('private.so','panel'):
         arm((pkg/name).read_bytes())
-    with tarfile.open(pkg/'Kobo.tgz','r:gz') as tf:
-        members=tf.getmembers()
-        require(len(members)==1 and members[0].isfile() and
-                members[0].name=='imageformats/'+PLUGIN and members[0].mode==0o755,
-                'Only the separate v2 Qt plugin is allowed')
-        arm(tf.extractfile(members[0]).read())
+    name, data = plugin_file(pkg)
+    arm(data)
+    if name != PLUGIN:
+        require((pkg/'VERSION').read_text().strip() in PATCH_BASELINES, 'Legacy plugin in new release')
     return hashes
 
 def release(pkg,expected=RELEASE):
     h=validate(pkg)
     require((pkg/'VERSION').read_text().strip()==expected,'Expected native v'+expected)
+    legacy = legacy_plugin(plugin_file(pkg)[0])
     for name in ('show-home.sh','native-menu'):
         p=pkg/'launch'/name
-        require(p.is_file() and not p.is_symlink() and digest(p)==digest(HERE/'launch'/name),'Wrong launcher assets')
+        wanted = OLD_SCRIPT_SHA if legacy and name == 'show-home.sh' else digest(HERE/'launch'/name)
+        require(p.is_file() and not p.is_symlink() and digest(p)==wanted,'Wrong launcher assets')
     return h
 
 def freeze(pkg,dest):
@@ -91,12 +135,22 @@ def current(drive,h):
     for name in FILES:
         path=drive/SLOT/name
         require(not path.is_symlink() and digest(path)==h[name],'Reader runtime mismatch')
-    require((drive/SLOT/'queued.sha256').read_text().strip()==h['Kobo.tgz'],'Host receipt mismatch')
+    path = drive/SLOT/'queued.sha256'
+    require(not path.is_symlink() and path.stat().st_size <= 160, 'Unexpected host receipt')
+    checksum, sep, slot = path.read_text().rstrip('\n').partition('  ')
+    require(checksum == h['Kobo.tgz'] and (not sep or legacy_plugin(slot)), 'Host receipt mismatch')
+    return slot or None
 
-def changes(drive,package):
+
+def changes(drive,package,installed=None):
     h=validate(package)
+    name = plugin_file(package)[0]
+    installed = installed or name
+    # The receipt identifies the original release archive. Only an in-place
+    # upgrade needs the alternate target. Rollback restores the original format.
+    receipt = h['Kobo.tgz'] + ('  ' + installed if installed != name else '') + '\n'
     return {**{SLOT+k:(package/k).read_bytes() for k in FILES},
-            SLOT+'queued.sha256':(h['Kobo.tgz']+'\n').encode(),UPDATE:(package/'Kobo.tgz').read_bytes()}
+            SLOT+'queued.sha256':receipt.encode(), UPDATE:plugin_update(package, installed)}
 
 # Keep a portable, non-login snapshot outside the replaceable v2 directory.
 # The USB installer can run from an unpacked release without the source tree.
@@ -244,31 +298,33 @@ def install(drive,pkg,old,backup,action,*,clean=False):
     if action=='enable':
         current(drive,h)
         require(not (slot/'enabled').exists() and not (drive/NM/'kobo-home').exists() and
-                not (drive/NM/'vinea-tabs').exists() and (slot/'show-home.sh').read_bytes()==show,
+                not other_launcher(drive) and (slot/'show-home.sh').read_bytes()==show,
                 'Only a disabled native launcher can be re-enabled')
         publish(drive,{NM+'kobo-home':nativeMenu,SLOT+'enabled':NATIVE},backup)
         return
     if action in ('disable','patch','undo-patch'):
-        # Both patch releases share the same menu and opt-in. Only replace
-        # the runtime files and Qt package after verifying the installed pair.
+        source = pkg
         if action in ('patch','undo-patch'):
             prior=(old/'VERSION').read_text().strip()
             require(prior in PATCH_BASELINES,'Unsupported previous release')
             previous=release(old,prior)
             if action=='patch':
-                h=previous
-        current(drive,h)
+                source, h = old, previous
+        installed = current(drive,h) or plugin_file(source)[0]
         require((slot/'enabled').read_bytes()==NATIVE and (drive/NM/'kobo-home').read_bytes()==nativeMenu
-                and (slot/'show-home.sh').read_bytes()==show,'Unknown native launcher')
+                and (slot/'show-home.sh').read_bytes()==(source/'launch/show-home.sh').read_bytes(),
+                'Unknown native launcher')
         if action in ('patch','undo-patch'):
             target=pkg if action=='patch' else old
-            publish(drive,{PREFERENCES:snapshot(drive),**changes(drive,target)},backup)
+            publish(drive,{PREFERENCES:snapshot(drive),
+                           SLOT+'show-home.sh':(target/'launch/show-home.sh').read_bytes(),
+                           **changes(drive,target,installed)},backup)
             return
         files={SLOT+'enabled':None,NM+'kobo-home':None}
         publish(drive,files,backup)
         return
     require(not (drive/NM/'kobo-home').exists() and not slot.exists() and
-            not (drive/NM/'vinea-tabs').exists(),'Existing installation. Refusing to overwrite it.')
+            not other_launcher(drive),'Existing installation. Refusing to overwrite it.')
     files.update({SLOT+'show-home.sh':show, NM+'kobo-home':nativeMenu,SLOT+'enabled':NATIVE})
     if not clean:
         files.update(restore_files(drive))

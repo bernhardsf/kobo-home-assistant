@@ -2,7 +2,7 @@
 #include "style.h"
 #include <QStringList>
 
-namespace Trial {
+namespace KoboHA {
 // The keyboard sends one key at a time. It has no history or clipboard.
 struct Keyboard {
     bool shift=false,symbols=false;

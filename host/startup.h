@@ -2,7 +2,7 @@
 #include <QPainter>
 #include "launch-image.h"
 
-namespace Trial {
+namespace KoboHA {
 // The splash is visible only until the first verified frame. Native status
 // and retry controls stay reachable if the page or Wi-Fi is unavailable.
 struct Startup {

@@ -1,7 +1,7 @@
 #pragma once
 #include "profile.h"
 
-namespace Trial {
+namespace KoboHA {
 // One atomic preference for both native settings and the dashboard.
 // The first letter is the battery profile. The last bit enables charge boost.
 struct PowerPolicy {

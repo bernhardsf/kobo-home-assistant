@@ -22,18 +22,18 @@ int main(int argc,char**argv){
     QWidget window;window.resize(1072,1448);
     HomePageView page(&window);page.setGeometry(window.rect());
     window.show();window.activateWindow();
-    Trial::Entry entry(&app);
+    KoboHA::Entry entry(&app);
     wait(300);
-    auto home=window.findChild<QWidget*>("vineaWelcome");
-    assert(Trial::enabled() && home && home->isVisible() && !Trial::Panel::current());
+    auto home=window.findChild<QWidget*>("koboHaWelcome");
+    assert(KoboHA::enabled() && home && home->isVisible() && !KoboHA::Panel::current());
     tap(home,890,1250);
     assert(!home->isVisible());
-    assert(QProcess::execute("/bin/sh",QStringList{Trial::trial+"show-home.sh"})==0);
+    assert(QProcess::execute("/bin/sh",QStringList{KoboHA::runtimeRoot+"show-home.sh"})==0);
     wait(800);
-    assert(home->isVisible() && !Trial::Panel::current());
-    auto profile=Trial::Profile(Trial::trial);
+    assert(home->isVisible() && !KoboHA::Panel::current());
+    auto profile=KoboHA::Profile(KoboHA::runtimeRoot);
     QString id(32,'A');
-    assert(Trial::persist(Trial::trial+"session-"+id,"sample"));
+    assert(KoboHA::persist(KoboHA::runtimeRoot+"session-"+id,"sample"));
     assert(profile.save({{"key",id},{"mode","standard"},{"path","/"},{"origin","https://house.test"}}));
     // Simulate returning from setup, then open and explicitly close twice.
     tap(home,250,1240);
@@ -41,32 +41,32 @@ int main(int argc,char**argv){
     for(int i=0;i<2;i++){
         tap(home,401,684);
         wait(450);
-        auto panel=window.findChild<QWidget*>("vineaV2");
-        assert(Trial::Panel::current() && panel && panel->isVisible());
-        assert(Trial::read(Trial::trial+"session.log").contains("verified"));
-        if(i==1)assert(Trial::read(Trial::trial+"session.1.log").contains("verified"));
+        auto panel=window.findChild<QWidget*>("koboHaPanel");
+        assert(KoboHA::Panel::current() && panel && panel->isVisible());
+        assert(KoboHA::read(KoboHA::runtimeRoot+"session.log").contains("verified"));
+        if(i==1)assert(KoboHA::read(KoboHA::runtimeRoot+"session.1.log").contains("verified"));
         tap(panel,1022,45);
         // The test drives nested event loops, so flush deleteLater from the outer level.
         QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
         wait(350);
-        assert(!Trial::Panel::current() && home->isVisible());
+        assert(!KoboHA::Panel::current() && home->isVisible());
     }
-    assert(Trial::persist(Trial::trial+"settings/power-mode","E1"));
+    assert(KoboHA::persist(KoboHA::runtimeRoot+"settings/power-mode","E1"));
     tap(home,401,684);
     wait(3000);
-    auto panel=window.findChild<QWidget*>("vineaV2");
-    assert(panel && Trial::read(Trial::trial+"session.log").contains("eco idle"));
+    auto panel=window.findChild<QWidget*>("koboHaPanel");
+    assert(panel && KoboHA::read(KoboHA::runtimeRoot+"session.log").contains("eco idle"));
     tap(panel,406,501);
     wait(400);
-    const auto log=Trial::read(Trial::trial+"session.log");
+    const auto log=KoboHA::read(KoboHA::runtimeRoot+"session.log");
     assert(log.contains("eco resume") && log.count("verified")==2);
     const auto preview=qEnvironmentVariable("KOBO_HEADER_PREVIEW");
     if(!preview.isEmpty())assert(panel->grab(QRect(0,0,WIDTH,BAR)).save(preview+".eco.png"));
-    const auto events=Trial::read(Trial::trial+"events");
+    const auto events=KoboHA::read(KoboHA::runtimeRoot+"events");
     assert(events.contains("pace quiet") && events.contains("eco-idle") && events.contains("pace fast"));
     assert(!events.contains("down 406"));
     tap(panel,406,501);
-    assert(Trial::read(Trial::trial+"events").contains("down 406 411"));
+    assert(KoboHA::read(KoboHA::runtimeRoot+"events").contains("down 406 411"));
     tap(panel,1022,45);
     puts("Native launcher, stock Home, menu script, reopen and close passed without a v1 installation.");
 }

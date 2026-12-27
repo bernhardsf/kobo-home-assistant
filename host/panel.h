@@ -27,7 +27,7 @@
 #include "labels.h"
 #include "startup.h"
 
-namespace Trial {
+namespace KoboHA {
 constexpr int widthPx=1072,heightPx=1448,bar=90,body=heightPx-bar;
 // KOBrowser 0.1.0 paints 44 DIP of buttons and a one DIP bottom rule.
 // Keep its full framebuffer, then display only the web viewport. DevTools
@@ -35,7 +35,7 @@ constexpr int widthPx=1072,heightPx=1448,bar=90,body=heightPx-bar;
 constexpr int shellBar=(44+1)*2, stride=widthPx*2;
 static_assert(shellBar+body==heightPx);
 const QString base="/mnt/onboard/.adds/kobrowser/";
-const QString trial=base+"v2/";
+const QString runtimeRoot=base+"v2/";
 QByteArray read(const QString &path){
     QFile f(path);
     return f.open(QIODevice::ReadOnly)?f.read(4096).trimmed():QByteArray{};
@@ -87,7 +87,7 @@ inline const char *stopLabel(const QByteArray &reason){
 // keep the directory until the helper has shut down the renderer group.
 class Job final : public QObject {
 public:
-    QTemporaryDir ram{"/tmp/vinea-v2-XXXXXX"};
+    QTemporaryDir ram{"/tmp/kobo-ha-XXXXXX"};
     QProcess process;
     QFileSystemWatcher monitor;
     explicit Job():QObject(qApp){}
@@ -210,7 +210,7 @@ class Panel final : public QObject {
     void note(const char *message) const {
         // Fixed labels only. Never log input, URLs, credentials or page data.
         if(!logging)return;
-        QFile f(trial+"session.log");
+        QFile f(runtimeRoot+"session.log");
         const QByteArray line=QByteArray::number(clock.elapsed())+" "+message+"\n";
         if(f.open(QIODevice::Append) && f.size()+line.size()<=32768)f.write(line);
     }
@@ -227,7 +227,7 @@ class Panel final : public QObject {
             surface->update(Startup::progress());
     }
     void loadLanguage(){
-        const auto locale=read(trial+"settings/language");
+        const auto locale=read(runtimeRoot+"settings/language");
         for(const auto &entry:readerLabels)if(locale==entry.code)labels=&entry;
     }
     void releaseSurface(){
@@ -242,7 +242,7 @@ class Panel final : public QObject {
         if(!surface || surface->window()!=page->window()){
             releaseSurface();
             surface=new QWidget(page->window());
-            surface->setObjectName("vineaV2");
+            surface->setObjectName("koboHaPanel");
             surface->setGeometry(page->window()->rect());
             surface->setAttribute(Qt::WA_OpaquePaintEvent);
             surface->setAttribute(Qt::WA_AcceptTouchEvents);
@@ -365,7 +365,7 @@ class Panel final : public QObject {
             auto root=QApplication::activeWindow();
             if(!root || QApplication::activeModalWidget() || QApplication::activePopupWidget())return;
             QWidget *page=nullptr;
-            for(auto candidate:root->findChildren<QWidget*>("vineaWelcome")){
+            for(auto candidate:root->findChildren<QWidget*>("koboHaWelcome")){
                 if(usable(candidate)){page=candidate;break;}
             }
             if(!page)return;
@@ -701,7 +701,7 @@ class Panel final : public QObject {
     }
 public:
     static void showDashboard(QWidget *home,Navigation config){
-        if(!current())new Panel(home,trial+"panel",NickelSleep::resolve(),trial+"settings/sleep-seconds",
+        if(!current())new Panel(home,runtimeRoot+"panel",NickelSleep::resolve(),runtimeRoot+"settings/sleep-seconds",
                                readerRoute,WifiActivity::resolve(),config);
     }
     static QPointer<Panel>& current(){
@@ -711,8 +711,8 @@ public:
     void restoreSoon(){
         QTimer::singleShot(0,this,[this]{check();});
     }
-    Panel(QWidget *welcome,const QString &executable=trial+"panel",
-          NickelSleep power=NickelSleep::resolve(),const QString &preference=trial+"settings/sleep-seconds",
+    Panel(QWidget *welcome,const QString &executable=runtimeRoot+"panel",
+          NickelSleep power=NickelSleep::resolve(),const QString &preference=runtimeRoot+"settings/sleep-seconds",
           bool (*route)()=readerRoute,WifiActivity activity=WifiActivity::resolve(),Navigation config={})
         :QObject(qApp), hasRoute(route), nav(config), idle(power,preference), policy(QFileInfo(preference).dir().filePath("power-mode")), wifi(activity), program(executable){
         current()=this;
@@ -724,7 +724,7 @@ public:
             note("idle sleep requested");
             if(!idle.power.sleep())note("idle sleep unavailable");
         });
-        logging=beginSessionLog(trial);
+        logging=beginSessionLog(runtimeRoot);
         bind(welcome);
         image.fill(Qt::white);
         wakeCheck.setSingleShot(true);

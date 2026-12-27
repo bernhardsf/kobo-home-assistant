@@ -62,7 +62,7 @@ static int signal_host(const char *key) {
 __asm__(".symver dlsym,dlsym@GLIBC_2.4");
 DIR *opendir(const char *path) {
     if (!strcmp(path,"/dev/input") || !strcmp(path,"/dev/input/")) {
-        signal_host("VINEA_INPUT_BLOCKED");
+        signal_host("KOBO_HA_INPUT_BLOCKED");
         errno=EACCES;
         return NULL;
     }
@@ -75,5 +75,5 @@ int eink_init(void) { return 0; }
 int eink_wait(void) { return 0; }
 int eink_refresh(int top,int left,int w,int h,int mode) {
     (void)top; (void)left; (void)mode;
-    return w>0 && h>0 ? signal_host("VINEA_FRAME_READY") : -1;
+    return w>0 && h>0 ? signal_host("KOBO_HA_FRAME_READY") : -1;
 }

@@ -124,7 +124,7 @@ func TestBridgeScope(t *testing.T) {
 }
 
 func TestBrowserContract(t *testing.T) {
-	cmd := command("/tmp/vinea-v2-test")
+	cmd := command("/tmp/kobo-ha-test")
 	argv := strings.Join(cmd.Args, " ")
 	if !strings.Contains(argv, "--remote-debugging-pipe") || strings.Contains(argv, "--remote-debugging-port") ||
 		strings.Contains(argv, "grant") || strings.Contains(argv, "/dev/") {

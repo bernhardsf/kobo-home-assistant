@@ -9,7 +9,7 @@
 #include "wifi_status.h"
 #pragma GCC diagnostic pop
 
-namespace Trial {
+namespace KoboHA {
 static_assert(WIDTH==widthPx && BAR==bar);
 static_assert(sizeof(bar_codes)/sizeof(*bar_codes)==sizeof(readerLabels)/sizeof(*readerLabels));
 

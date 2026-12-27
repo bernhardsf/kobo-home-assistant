@@ -5,7 +5,7 @@
 #include <QDateTime>
 #include <QTimeZone>
 
-namespace Trial {
+namespace KoboHA {
 // Coordinates match the reviewed Clara artwork. The same rectangles are
 // painted and hit-tested, including when Nickel reserves its navigation row.
 class Home final : public QWidget {
@@ -417,8 +417,8 @@ protected:
         return QWidget::event(e);
     }
 public:
-    explicit Home(QWidget *parent,QString root=trial):QWidget(parent),config(root){
-        setObjectName("vineaWelcome");setAttribute(Qt::WA_AcceptTouchEvents);setAttribute(Qt::WA_OpaquePaintEvent);
+    explicit Home(QWidget *parent,QString root=runtimeRoot):QWidget(parent),config(root){
+        setObjectName("koboHaWelcome");setAttribute(Qt::WA_AcceptTouchEvents);setAttribute(Qt::WA_OpaquePaintEvent);
         setGeometry(parent->rect());show();raise();
         connect(&timer,&QTimer::timeout,this,[this]{sample();});
         artTimer.setSingleShot(true);

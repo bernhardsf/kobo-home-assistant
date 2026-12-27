@@ -4,7 +4,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace Trial {
+namespace KoboHA {
 // Report the private browser's Wi-Fi use to Nickel's dedicated clock on
 // 6.1.286258. Never synthesize input, block suspend, change reader settings
 // or start a network request.

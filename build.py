@@ -15,7 +15,7 @@ from brand import render as brand
 HERE = Path(__file__).resolve().parent
 DEFAULT = HERE / 'build'
 SDK = Path(os.getenv('KOBUILD_KIT', HERE/'kit'/'current')).expanduser().resolve()
-PLUGIN = 'libvinea-runtime-v2.so'
+PLUGIN = 'libkobo-home-assistant.so'
 
 def run(*args, **kw):
     subprocess.run(args, check=True, **kw)

@@ -6,11 +6,15 @@
  // A manual popover is in the browser top layer, above this cover.
  // The companion seeds each browser session with its saved preference.
  // Session storage carries a confirmed change across reloads in this WebView.
+ // Older three-section cards use their own custom-element namespace.
+ const prefix=config.cardPrefix || "kha";
+ const panelTag=prefix+"-kobo";
+ const sliderTag=prefix+"-light-slider";
  let language="CLARA_INITIAL_LANGUAGE";
  if(kioskPage()){
-   try{language=sessionStorage.getItem('vinea.kobo.language')||language}catch{}
+   try{language=sessionStorage.getItem('kobo.ha.language')||language}catch{}
    if(!Object.hasOwn(koboLanguages,language))language='en';
-   window.vineaReaderLanguage=language;
+   window[prefix+"ReaderLanguage"]=language;
  }
  const labels=koboMessages[language] || koboMessages.en;
  const tr=key=>labels[key] ?? koboMessages.en[key] ?? key;
@@ -61,7 +65,7 @@
  }
  // Authentication can finish before navigation to the reader route. Check
  // that route on each activation, including replacement cards after reconnect.
- if(config.private)customElements.whenDefined("vinea-kobo").then(ctor=>{
+ if(config.private)customElements.whenDefined(panelTag).then(ctor=>{
    const activate=ctor.prototype.activate;
    if(typeof activate!=="function")return;
    ctor.prototype.activate=function(...args){
@@ -239,7 +243,7 @@
      list.removeAttribute('aria-busy');
      if(saved){
        try{
-         sessionStorage.setItem('vinea.kobo.language',code);
+         sessionStorage.setItem('kobo.ha.language',code);
          dialog.close();
          notify('refresh');
          return;

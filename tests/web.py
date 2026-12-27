@@ -29,15 +29,15 @@ with sync_playwright() as browser:
           sendMessagePromise:q=>{queries.push(q);return new Promise(done=>window.release=done)}}),
         callService:(...args)=>commands.push(args)};
       window.fire=(name,detail)=>dispatchEvent(new CustomEvent('clara-'+name,{detail}));
-      customElements.define('vinea-kobo',class extends HTMLElement {
+      customElements.define('kha-kobo',class extends HTMLElement {
         activate(){
           this.h=mock;
           this.loaded=true;
           const root=this.attachShadow({mode:'open'});
           root.innerHTML='<main popover="manual"><nav><button>A</button><button>B</button><button>C</button></nav>'+
             '<section>One</section><section>Two</section><section>Three</section>'+
-            '<button class="pin">Pin</button><vinea-light-slider></vinea-light-slider></main>';
-          root.querySelector('vinea-light-slider').attachShadow({mode:'open'}).innerHTML='<input type="range">';
+            '<button class="pin">Pin</button><kha-light-slider></kha-light-slider></main>';
+          root.querySelector('kha-light-slider').attachShadow({mode:'open'}).innerHTML='<input type="range">';
           this.tabs=root.querySelectorAll('button:not(.pin)');
           this.tab(0);
           root.querySelector('main').showPopover();
@@ -47,8 +47,8 @@ with sync_playwright() as browser:
           this.shadowRoot.querySelectorAll('section').forEach((el,i)=>el.hidden=i!==index);
         }
       });
-      await customElements.whenDefined('vinea-kobo');
-      window.card=document.createElement('vinea-kobo');
+      await customElements.whenDefined('kha-kobo');
+      window.card=document.createElement('kha-kobo');
       document.body.append(card);
       card.activate();
     }"""
@@ -188,7 +188,7 @@ with sync_playwright() as browser:
     assert dialog.locator('#sleep-duration').inner_text()=='Never' and dialog.locator('#message').is_visible()
     page.evaluate("fire('sleep',{seconds:120,saved:true})")
     assert dialog.locator('#sleep-duration').inner_text()=='2 minutes'
-    for seconds,label in [(1800,'30 minutes'),(3600,'1 hour'),(10800,'3 hours'),
+    for seconds,label in [(300,'5 minutes'),(1800,'30 minutes'),(3600,'1 hour'),(10800,'3 hours'),
                           (21600,'6 hours'),(43200,'12 hours'),(86400,'24 hours')]:
         sleep.tap()
         option=dialog.locator(f"#sleep-times button[value='{seconds}']")
@@ -259,11 +259,12 @@ with sync_playwright() as browser:
     another.route("**/*",lambda r:r.fulfill(status=200,content_type="text/html",body="<body></body>"))
     panel="http://offline.test/panel?external_auth=1&reader=1"
     cfg=dict(origin="http://offline.test",views=[panel,"http://offline.test/other",panel,panel],
-             sections=[3,0,1,2],private=False)
+             sections=[3,0,1,2],private=False,cardPrefix="sample")
     helper=build.setup().replace("PROFILE_CONFIG",json.dumps(cfg)).replace("CLARA_INITIAL_LANGUAGE","en")
     another.add_init_script("window.ops=[];window.claraAppRequest=s=>ops.push(s);"+helper)
     another.goto(panel)
-    another.evaluate(mount)
+    another.evaluate(mount.replace("kha-", "sample-"))
+    assert another.evaluate("window.sampleReaderLanguage === 'en'")
     another.wait_for_function('ops.includes("NONCE:dashboard")')
     another.evaluate("fire('check',{epoch:3,tab:1});fire('check',{epoch:4,tab:0});release({})")
     another.wait_for_function('ops.includes("NONCE:online:4:0")')
@@ -306,7 +307,7 @@ with sync_playwright() as browser:
     panel.locator('#languages button[value=en]').tap()
     assert german.evaluate("ops.at(-1)==='NONCE:language:en'")
     german.evaluate("fire('language','en')")
-    assert panel.is_hidden() and german.evaluate("ops.at(-1)==='NONCE:refresh' && sessionStorage.getItem('vinea.kobo.language')==='en'")
+    assert panel.is_hidden() and german.evaluate("ops.at(-1)==='NONCE:refresh' && sessionStorage.getItem('kobo.ha.language')==='en'")
     for code, messages in catalog.messages.items():
         sample=chromium.new_page(viewport={'width':536,'height':679},offline=True)
         sample.set_default_timeout(3500)

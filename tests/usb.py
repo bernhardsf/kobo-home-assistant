@@ -98,6 +98,100 @@ def patch_roundtrip(base,new,prior):
     assert (drive/'.kobo/screensaver/picture.png').read_text()=='untouched'
 
 @patch('uninstall.os.sync')
+def migrate(base, new, old, _sync):
+    """Rehearse a real previous package or an offline historical fixture."""
+    drive = fixture(base)
+    slot = drive/n.SLOT
+    prior = (old/'VERSION').read_text().strip()
+    previous = n.release(old, prior)
+    name, _ = n.plugin_file(old)
+    assert n.legacy_plugin(name) and name != n.PLUGIN
+    (slot/'settings').mkdir(parents=True)
+    original = {**n.changes(drive,old), n.NM+'kobo-home':(old/'launch/native-menu').read_bytes(),
+                n.SLOT+'enabled':n.NATIVE, n.SLOT+'show-home.sh':(old/'launch/show-home.sh').read_bytes()}
+    del original[n.UPDATE]
+    for key, data in original.items():
+        (drive/key).write_bytes(data)
+    keep = {'profile.json':b'{"schema":1,"key":"fixture"}', 'session-'+32*'a':b'fixture',
+            'settings/language':b'de', 'tabs.json':b'[]', 'sleep-images/sunset.png':b'fixture'}
+    (slot/'sleep-images').mkdir()
+    for key, data in keep.items():
+        (slot/key).write_bytes(data)
+
+    def stage(action, dest):
+        n.install(drive,new,old,base/dest,action)
+    def check_previous():
+        assert all((drive/k).read_bytes()==v for k,v in original.items())
+        assert n.current(drive,previous) is None
+    def check_patch():
+        assert n.current(drive,n.release(new)) == name
+        assert (slot/'show-home.sh').read_bytes() == (new/'launch/show-home.sh').read_bytes()
+        assert all((slot/k).read_bytes()==v for k,v in keep.items())
+        with tarfile.open(drive/n.UPDATE) as archive:
+            assert archive.getnames() == ['imageformats/'+name]
+            assert archive.extractfile(archive.getmembers()[0]).read() == n.plugin_file(new)[1]
+        (drive/n.UPDATE).unlink()
+
+    interrupt(drive,lambda:stage('patch','interrupted'))
+    check_previous()
+    stage('patch','upgrade')
+    check_patch()
+    receipt = slot/'queued.sha256'
+    saved = receipt.read_bytes()
+    receipt.write_bytes(saved.replace(name.encode(),b'other.so'))
+    reject(lambda:stage('undo-patch','invalid'))
+    reject(lambda:u.uninstall(drive,new))
+    receipt.write_bytes(saved)
+    # A later release must still overwrite the one installed plugin, even
+    # when both release archives now contain the generic filename.
+    interim = base/'interim'
+    shutil.copytree(new,interim)
+    (interim/'VERSION').write_text(n.PATCH_FROM+'\n')
+    with (interim/'panel').open('ab') as f:
+        f.write(b'\0')
+    manifest = json.loads((interim/'manifest.json').read_text())
+    manifest['panel'] = n.digest(interim/'panel')
+    (interim/'manifest.json').write_text(json.dumps(manifest))
+    n.install(drive,new,interim,base/'second-undo','undo-patch')
+    assert n.current(drive,n.release(interim,n.PATCH_FROM)) == name
+    (drive/n.UPDATE).unlink()
+    n.install(drive,new,interim,base/'second-patch','patch')
+    check_patch()
+    stage('disable','hide')
+    stage('enable','show')
+    stage('undo-patch','downgrade')
+    assert (drive/n.UPDATE).read_bytes()==(old/'Kobo.tgz').read_bytes()
+    (drive/n.UPDATE).unlink()
+    check_previous()
+    stage('patch','upgrade-again')
+    check_patch()
+    assert u.uninstall(drive,new,base/'remove') == 3
+    assert (u.PLUGIN_DIR+name+';').encode() in (drive/u.MENU).read_bytes()
+    assert u.uninstall(drive,new) is None
+
+
+def synthetic_migration(base, new):
+    import hashlib
+    old = base/'historical'
+    shutil.copytree(new,old)
+    (old/'VERSION').write_text('2.2.6')
+    name = 'libsample-runtime-v2.so'
+    script = old/'launch/show-home.sh'
+    script.write_text('#!/bin/sh\n# old menu\n')
+    with patch.object(n,'OLD_PLUGIN_SHA',hashlib.sha256(name.encode()).hexdigest()), \
+         patch.object(n,'OLD_SCRIPT_SHA',n.digest(script)):
+        (old/'Kobo.tgz').write_bytes(n.plugin_update(new,name))
+        manifest = json.loads((old/'manifest.json').read_text())
+        manifest['Kobo.tgz'] = n.digest(old/'Kobo.tgz')
+        (old/'manifest.json').write_text(json.dumps(manifest))
+        migrate(base/'migrate',new,old)
+        reject(lambda:n.plugin_update(new,'unrelated.so'))
+        reject(lambda:n.plugin_update(old,n.PLUGIN))
+        script.write_bytes(b'changed')
+        reject(lambda:n.release(old,'2.2.6'))
+
+
+@patch('uninstall.os.sync')
 def removal(base, package, _sync):
     drive = fixture(base)
     slot, menu = drive/n.SLOT, drive/u.MENU
@@ -148,7 +242,7 @@ def removal(base, package, _sync):
     plugin.write_bytes(b'wrong plugin')
     script = menu.read_text().split(':8000:',1)[1]
     script = script.replace('/mnt/onboard', shlex.quote(str(drive))).replace(
-        u.PLUGIN, shlex.quote(str(plugin))).replace('; sync;', '; true;')
+        u.PLUGIN_DIR + n.PLUGIN, shlex.quote(str(plugin))).replace('; sync;', '; true;')
     assert '/mnt/onboard' not in script and '/usr/local/Kobo' not in script
     if not shutil.which('sha256sum'):
         script = 'sha256sum() { shasum -a 256 "$@"; }; ' + script
@@ -271,6 +365,7 @@ if __name__=='__main__':
         for prior_version in ['2.2.1','2.2.2','2.2.5']:
             (prior/'VERSION').write_text(prior_version+'\n')
             patch_roundtrip(base/prior_version,dest,prior)
+        synthetic_migration(base,dest)
         fresh(base/'new',dest)
         removal(base/'remove',dest)
         preferences(base/'snapshot',dest)

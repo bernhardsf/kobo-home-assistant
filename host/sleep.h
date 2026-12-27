@@ -6,7 +6,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace Trial {
+namespace KoboHA {
 // Same native workflow as NickelMenu's power:sleep on the pinned firmware.
 // No key injection or direct suspend. Missing symbols disable the option.
 struct NickelSleep {

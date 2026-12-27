@@ -12,7 +12,7 @@ func TestSessionDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, alias := filepath.Join(base, "physical"), filepath.Join(base, "tmp")
-	dir := filepath.Join(root, "vinea-v2-abcdef")
+	dir := filepath.Join(root, "kobo-ha-abcdef")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -37,10 +37,10 @@ func TestSessionDir(t *testing.T) {
 		}
 	}
 	check(filepath.Join(root, "other"), here, "ram-name")
-	check(filepath.Join(base, "vinea-v2-abcdef"), here, "ram-parent")
-	check(filepath.Join(dir, "vinea-v2-nested"), here, "ram-parent")
+	check(filepath.Join(base, "kobo-ha-abcdef"), here, "ram-parent")
+	check(filepath.Join(dir, "kobo-ha-nested"), here, "ram-parent")
 	check(dir, nil, "ram-cwd")
-	leaf := filepath.Join(root, "vinea-v2-link")
+	leaf := filepath.Join(root, "kobo-ha-link")
 	if err := os.Symlink(dir, leaf); err != nil {
 		t.Fatal(err)
 	}

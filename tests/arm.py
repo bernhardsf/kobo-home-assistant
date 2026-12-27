@@ -40,7 +40,7 @@ done=base+0x90000
 buf=base+0x80000
 regs=[UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3]
 messages=[]
-path=b'/tmp/vinea-v2-test/panel.fb'
+path=b'/tmp/kobo-ha-test/panel.fb'
 def string(ptr):
     return bytes(cpu.mem_read(ptr,96)).split(b'\0')[0]
 def fake(cpu,pc,sz,user):
@@ -69,7 +69,7 @@ def fake(cpu,pc,sz,user):
         ret=42
     elif name=='open':
         messages.append(string(a))
-        assert string(a) in (b'VINEA_INPUT_BLOCKED',b'VINEA_FRAME_READY')
+        assert string(a) in (b'KOBO_HA_INPUT_BLOCKED',b'KOBO_HA_FRAME_READY')
         ret=17
     elif name=='write':
         assert a==17 and bytes(cpu.mem_read(b,c))==b'1'
@@ -93,5 +93,5 @@ assert call('ioctl',12,0x1234,buf)==42
 cpu.mem_write(buf,b'/dev/input\0')
 assert call('opendir',buf)==0
 assert call('eink_init')==call('eink_refresh',0,0,1072,1448)==call('eink_wait')==0
-assert messages==[b'VINEA_INPUT_BLOCKED',b'VINEA_FRAME_READY']
+assert messages==[b'KOBO_HA_INPUT_BLOCKED',b'KOBO_HA_FRAME_READY']
 print('ARM passed. Private RGB565 geometry, input isolation, refresh notification and ioctl delegation.')
