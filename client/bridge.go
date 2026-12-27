@@ -343,6 +343,7 @@ func (b *bridge) event(m msg) {
 		b.updates <- "dashboard"
 		return
 	case b.nonce + ":failed":
+		b.note("dashboard connection failed")
 		b.updates <- "unavailable"
 		return
 	case b.nonce + ":get", b.nonce + ":force", b.nonce + ":revoke":
@@ -364,6 +365,7 @@ func (b *bridge) event(m msg) {
 		callback = "window.externalAuthSetToken(true," + string(j) + ")"
 		b.note("short-lived session issued")
 	} else {
+		b.note("session request unavailable")
 		b.updates <- "unavailable"
 	}
 	exp := `if(window===top && location.origin===` + jsString(active.Origin) + ` && window.externalApp){ ` + callback + `; }`

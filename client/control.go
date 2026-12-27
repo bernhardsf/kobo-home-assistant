@@ -31,7 +31,7 @@ type control struct {
 	lastPin                                int
 	nav                                    navigation
 	pausedPower                            powerSample
-	resuming                               bool
+	resuming, awaitResume                  bool
 	b                                      *bridge
 	c                                      controller
 	history                                *chargeLog
@@ -105,6 +105,12 @@ func (r *control) command(s string, now time.Time) bool {
 		return true
 	}
 	if _, e := fmt.Sscanf(s, "resume %d %d", &epoch, &tab); e == nil && epoch >= r.epoch && tab >= 0 && tab < r.routes().count() {
+		// Qt issues a new epoch on loss of connectivity. An in-flight
+		// reply from the previous socket must never resume input.
+		if r.awaitResume && epoch == r.epoch {
+			return true
+		}
+		r.awaitResume = false
 		if !r.awake && r.pausedPower != (powerSample{}) {
 			r.pausedPower.compare(samplePower(), r.b.note)
 			r.pausedPower = powerSample{}
@@ -213,7 +219,55 @@ func (r *control) command(s string, now time.Time) bool {
 }
 
 func (r *control) probe() {
+	if r.awaitResume {
+		return
+	}
 	r.emit("clara-check", obj{"epoch": r.epoch, "tab": r.tab, "resuming": r.resuming})
+}
+
+// Document lifetime and connection health are independent. In particular,
+// a token refresh may fail as the radio comes up, then succeed on the
+// same page. No second "dashboard" event will arrive in that case.
+func (r *control) connectionEvent(message string) string {
+	switch message {
+	case "loading":
+		r.invalidate()
+		r.resuming = false
+		r.dashboard = false
+		r.nav.received()
+	case "unavailable", "offline":
+		r.invalidate()
+		if r.dashboard {
+			r.awaitResume = true
+			if message == "unavailable" {
+				r.b.note("connection unavailable, retaining dashboard")
+				// Use the normal disconnected state and delayed Retry button.
+				return "offline"
+			}
+		}
+	case "link-ready":
+		if !r.live {
+			r.probe()
+		}
+		return ""
+	case "dashboard":
+		r.nav.received()
+		r.dashboard = true
+		r.probe()
+	}
+	return message
+}
+
+func (r *control) verifyReply(message string) bool {
+	if !r.awake || !r.dashboard || r.awaitResume || message != "online "+strconv.FormatUint(r.epoch, 10)+" "+strconv.Itoa(r.tab) {
+		return false
+	}
+	r.resuming = false
+	r.live = true
+	if r.tab < active.count() {
+		r.lastPin = r.tab
+	}
+	return true
 }
 
 func (r *control) settings(now time.Time) {
@@ -301,27 +355,10 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 			case "navigation-failed":
 				r.nav.failed(time.Now())
 				continue
-			case "loading", "unavailable":
-				r.resuming = false
-				if message == "loading" {
-					r.nav.received()
-				}
-				r.invalidate()
-				r.dashboard = false
-			case "offline":
-				r.invalidate()
-			case "link-ready":
-				// A restored link can shorten the two-second poll interval.
-				// Only a reply for this wake and tab can re-enable input.
-				if !r.live {
-					r.probe()
-				}
-				continue
-			case "dashboard":
-				r.nav.received()
-				r.dashboard = true
-				if r.awake {
-					r.probe()
+			case "loading", "unavailable", "offline", "link-ready", "dashboard":
+				message = r.connectionEvent(message)
+				if message == "" {
+					continue
 				}
 			default:
 				if id, ok := strings.CutPrefix(message, "script "); ok {
@@ -340,13 +377,8 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 					}
 					continue
 				}
-				if !r.awake || !r.dashboard || message != "online "+strconv.FormatUint(r.epoch, 10)+" "+strconv.Itoa(r.tab) {
+				if !r.verifyReply(message) {
 					continue
-				}
-				r.resuming = false
-				r.live = true
-				if r.tab < active.count() {
-					r.lastPin = r.tab
 				}
 			}
 			fmt.Println(message)

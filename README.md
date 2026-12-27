@@ -26,7 +26,7 @@ Open [design/index.html](design/index.html) from your local checkout in a deskto
 
 Home Assistant controls each view’s layout and permissions. Choose a compact view there if you want to hide its sidebar. The header shows Wi-Fi status. Tap **Battery** for brightness, light timeout, sleep timer, 24-hour charge history and app version. Press **×** to leave the dashboard.
 
-## 🛠️ Developer preview · v2.1.5
+## 🛠️ Developer preview · v2.1.6
 
 This build targets **Clara Colour 0393**, firmware **6.1.286258**, [KOBrowser 0.1.0](https://github.com/avoloshko/KOBrowser) and [NickelMenu](https://github.com/pgaskin/NickelMenu). Other firmware and devices are unverified. The reader software includes a native plugin. Back up your reader before testing.
 

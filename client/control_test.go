@@ -198,3 +198,47 @@ func TestPowerEvidence(t *testing.T) {
 		}
 	}
 }
+
+// Replay a long sleep with a failed session request between Wi-Fi coming
+// back and the replacement WebSocket becoming ready. Neither event by
+// itself is evidence that the dashboard is safe to use.
+func TestWarmWakeAfterTransientUnavailable(t *testing.T) {
+	for _, last := range []string{"resume-first", "socket-first"} {
+		t.Run(last, func(t *testing.T) {
+			var out bytes.Buffer
+			now := time.Now()
+			r := control{b: &bridge{out: &out}, history: openChargeLog(t.TempDir()), attached: true, awake: true, dashboard: true, live: true, epoch: 1, tab: 2}
+			r.nav.received()
+			r.command("pause", now)
+			r.connectionEvent("offline")
+			now = now.Add(time.Hour)
+			r.command("resume 2 2", now)
+			r.connectionEvent("link-ready")
+			r.connectionEvent("offline")
+			r.command("resume 3 2", now)
+			if r.connectionEvent("unavailable") != "offline" || !r.dashboard || !r.resuming || r.live || r.verifyReply("online 3 2") {
+				t.Fatal("transient unavailability lost the page or trusted an old reply")
+			}
+			out.Reset()
+			if last == "socket-first" {
+				r.connectionEvent("link-ready")
+			}
+			r.command("resume 4 2", now)
+			if last == "resume-first" {
+				out.Reset()
+				r.connectionEvent("link-ready")
+			}
+			if !strings.Contains(out.String(), "clara-check") || r.live || r.verifyReply("online 3 2") || r.verifyReply("online 4 1") {
+				t.Fatal("missing immediate recheck or stale reply accepted")
+			}
+			r.command("check", now.Add(2*time.Second))
+			if strings.Count(out.String(), "clara-check") != 2 || strings.Contains(out.String(), "Page.") || !r.nav.document || !r.verifyReply("online 4 2") || !r.live {
+				t.Fatal("expected fresh verification without navigation")
+			}
+			r.connectionEvent("loading")
+			if r.dashboard || r.live || r.verifyReply("online 4 2") || r.connectionEvent("unavailable") != "unavailable" {
+				t.Fatal("new documents must still load normally")
+			}
+		})
+	}
+}

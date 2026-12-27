@@ -18,6 +18,8 @@ The [frontlight](../client/controller.go) dims on its own timer. The [sleep time
 
 The Wi-Fi symbol shows the local route. Controls require a fresh authenticated reply for the active tab and wake. If Wi-Fi disappeared and returned but the old socket still looks connected, a foreground check after two seconds of unanswered ping can ask Home Assistant to reconnect once. The app keeps the view open.
 
+Since v2.1.6, a failed session request while Wi-Fi returns leaves the loaded page in memory. Qt suspends input and requests a fresh check. The helper probes when the connection returns and every two seconds while waiting. A late reply from the previous connection cannot unlock the dashboard. A new document still needs its own dashboard-ready event. Manual **Retry** can reload the page.
+
 ### Diagnose a slow return
 
 Before reopening the dashboard, save `.adds/kobrowser/v2/session.log` privately over USB. Use elapsed milliseconds within one session. The clock may exclude time spent asleep.
@@ -26,6 +28,8 @@ Before reopening the dashboard, save `.adds/kobrowser/v2/session.log` privately 
 | --- | --- |
 | `wake without route` → `network-ready` | Time spent waiting for the local network |
 | `network-ready` → `verified` | Additional wait before controls can respond |
+| `session request unavailable` | The session request did not return a usable token |
+| `connection unavailable, retaining dashboard` | The helper kept the page open and blocked input until verification |
 | `wake-socket-retry` | The reader requested a replacement connection |
 | `socket-ready` → `verified` | Time to confirm the new connection |
 | `wake with route` → `verified` | Total wait when the link survived sleep |
