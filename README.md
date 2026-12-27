@@ -6,7 +6,7 @@
 
 Turn a Kobo Clara Colour into a touch dashboard for Home Assistant. Dim a lamp, start a scene or check energy use. A short press puts the reader to sleep. Press again to return to the same tab. Choose **Kobo Home** to read a book.
 
-**[Install v2.2.7](docs/reader.md)** · [Backup and restore](docs/reader.md#preferences) · [Tabs and sleep pictures](docs/settings.md)
+**[Install v2.2.9](docs/reader.md)** · [Backup and restore](docs/reader.md#preferences) · [Tabs and sleep pictures](docs/settings.md)
 
 <p align="center">
   <img src="docs/images/home.png" width="32%" alt="Open Home Assistant or return to Kobo Home">
@@ -62,7 +62,7 @@ Copy the [Kobo style guide](.github/instructions/kobo-dashboard.instructions.md)
 | Kobo Clara Colour **0393** | Firmware **6.1.286258**. Other models and firmware are blocked by the installer. |
 | Reader software | NickelMenu for Qt 6 and KOBrowser **0.1.0** |
 | Installer | Python 3.10+. Physical USB on macOS, simulated storage on Linux. |
-| Recovery | v2.2.6 removal and reinstall confirmed on hardware. v2.2.7 upgrades, rollback and preference restore tested on simulated USB storage. |
+| Recovery | v2.2.6 removal and reinstall confirmed on hardware. v2.2.8 to v2.2.9 upgrade confirmed on hardware. Rollback and preference restore tested on simulated USB storage. |
 
 Check [installation and removal](docs/reader.md) before changing your reader. Use the [security policy](.github/SECURITY.md) for private reports. Include the model, firmware and app version in other reports. Keep logs and personal dashboards private.
 

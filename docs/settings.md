@@ -84,9 +84,9 @@ A Panel view makes one card full width. It does not hide Home Assistant’s navi
 | --- | --- |
 | **P · Performance** | Keeps frequent updates and Wi-Fi activity. |
 | **B · Balanced** | Groups updates after 30 seconds idle. Wi-Fi stays active. |
-| **E · Eco** | Pauses updates and controls after five idle minutes. Tap to reconnect. |
+| **E · Eco** | After 5 minutes, the frontlight switches off and a black **Eco · Paused** bar replaces the tabs. Tap once to reconnect. |
 
-Tap the battery or letter beside Wi-Fi for quick controls. **Use Performance while charging** restores your choice when unplugged. **Light off after** turns off the frontlight. **Sleep after** puts the reader to sleep. Enable **Resume dashboard on wake** to return to your last tab.
+Tap the battery or letter beside Wi-Fi for quick controls. **Use Performance while charging** restores your choice when unplugged. **Light off after** and **Sleep after** both count from your last interaction. Eco can turn the light off sooner. Background wakes keep the pause bar in place and preserve the sleep timer. Enable **Resume dashboard on wake** to return to your last tab.
 
 ## 🌙 Sleep pictures
 

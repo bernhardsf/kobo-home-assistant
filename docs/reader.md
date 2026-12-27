@@ -11,7 +11,7 @@
 ## 📦 1. Prepare the reader
 
 - Join Wi-Fi. If needed, install [NickelMenu for Qt 6](https://github.com/nicoverbruggen/NickelMenu/releases) by placing its `Kobo.tgz` in `.kobo/`. Eject and let it finish. Then extract [kobrowser-kobo-0.1.0.zip](https://github.com/avoloshko/KOBrowser/releases/tag/v0.1.0) to the Kobo drive root. Verify browser touch and exit.
-- **Installer ZIP** · Put `Kobo-Home-Assistant-v2.2.7.zip` and `SHA256SUMS` in the same folder. Run `shasum -a 256 -c SHA256SUMS` there. After you see **OK**, unzip on your computer. If you downloaded the source archive instead, [build the installer](#build-from-source) first.
+- **Installer ZIP** · Check [Releases](https://github.com/bernhardsf/kobo-home-assistant/releases) for a matching build. If v2.2.9 is unavailable, [build from source](#build-from-source). For a packaged release, put the installer ZIP and its `SHA256SUMS` in the same folder. Run `shasum -a 256 -c SHA256SUMS` there. After you see **OK**, unzip on your computer. If you downloaded the source archive instead, [build the installer](#build-from-source) first.
 - Close the dashboard with **×**. Connect USB, tap **Connect** and confirm the volume is `/Volumes/KOBOeReader`.
 
 ## 🔌 2. Install from Terminal
@@ -27,12 +27,14 @@ Resolve any mismatch before continuing. Once the check passes, choose **one** co
 | Starting point | Command |
 | --- | --- |
 | First install or reinstall after removal | `python3 -B native.py fresh` |
-| Upgrade from v2.2.6 with both ZIPs extracted side by side | `python3 -B native.py patch --previous "../Kobo-Home-Assistant-v2.2.6/build/v2.2.6/release"` |
-| Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.6 in another folder | `python3 -B native.py patch --previous "/path/to/old/release"` |
+| Upgrade from v2.2.8 with both ZIPs extracted side by side | `python3 -B native.py patch --previous "../Kobo-Home-Assistant-v2.2.8/build/v2.2.8/release"` |
+| Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.8 in another folder | `python3 -B native.py patch --previous "/path/to/old/release"` |
 
-Use the exact package that installed your current version. A patch preserves the live profile and settings. Keep both packages for rollback.
+Use the exact package that installed your current version. Keep both packages for rollback.
 
-After **USB read-back passed**, eject, unplug and let the update finish. Restart. Open **NickelMenu → Home Assistant → Settings → System** and confirm **v2.2.7**.
+**Upgrading an existing reader?** Use `patch`. It updates the plugin in its original location and preserves the login, tabs, settings and sleep pictures. Fresh installs use `libkobo-home-assistant.so`. Installing the new plugin by hand alongside the old one could start two launchers.
+
+After **USB read-back passed**, eject, unplug and let the update finish. Restart. Open **NickelMenu → Home Assistant → Settings → System** and confirm **v2.2.9**.
 
 <p align="center">
   <img src="images/welcome.png" width="32%" alt="First launch with Connect Home Assistant and Try the demo">
@@ -77,12 +79,12 @@ python3 -B uninstall.py --apply
 
 The script saves settings, exported tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
 
-**Tested on Clara Colour 0393, firmware 6.1.286258** · v2.2.6 removal restored Kobo Home and reinstall opened the welcome screen. v2.2.7 has passed simulated USB tests only. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
+**Tested on Clara Colour 0393, firmware 6.1.286258** · v2.2.6 removal restored Kobo Home and reinstall opened the welcome screen. The v2.2.8 to v2.2.9 upgrade worked on the reader. Rollback to v2.2.8 passed on simulated USB storage. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
 
 ## 🛟 Recovery
 
 - **Waiting for Home Assistant** · Check Wi-Fi and the server address. Controls wait for a fresh reply. Use **Retry** if needed. Copy `session.log` from `.adds/kobrowser/v2/` privately before reopening repeatedly.
-- **Undo an upgrade** · Export tabs first. For older versions, switch to Standard with path `/`. Reconnect and run `python3 -B native.py undo-patch --previous "/path/to/old/release"` from the v2.2.7 folder with the same path you used for the upgrade. Eject and restart.
+- **Undo an upgrade** · Export tabs first. For older versions, switch to Standard with path `/`. Reconnect and run `python3 -B native.py undo-patch --previous "/path/to/old/release"` from the v2.2.9 folder with the same path you used for the upgrade. Eject and restart.
 - **Disable or restore** · Run `python3 -B native.py disable` or `python3 -B native.py enable` from the matching release. Disabling keeps the account on disk. Sign out while online before handing the Kobo to someone else.
 
 **Protect your account.** KOBrowser runs without Chromium’s sandbox. Open only trusted dashboards over HTTPS. Use a dedicated non-admin account and enforce permissions in Home Assistant. Hiding a tab does not restrict access. Anyone with USB access may copy a saved session. Revoke it in Home Assistant if the reader is lost.
@@ -92,7 +94,7 @@ The script saves settings, exported tab files and inactive pictures under `~/.ko
 <details>
 <summary>Advanced · Build from source or diagnose a slow wake</summary>
 
-Skip this build if your installer contains `build/v2.2.7/release/`. For a source checkout on Apple silicon, install Xcode command line tools, Python 3.10+, Go 1.23+, Chrome, desktop Qt 5 and the [Kobuild SDK](https://github.com/nicoverbruggen/kobuild/releases/tag/v1.0.0-rc) with ARM Qt 6.5.2. Set `KOBUILD_KIT` to the folder containing `host/`, `qt6/` and `tools-6.5.2/`.
+Skip this build if your installer contains `build/v2.2.9/release/`. For a source checkout on Apple silicon, install Xcode command line tools, Python 3.10+, Go 1.23+, Chrome, desktop Qt 5 and the [Kobuild SDK](https://github.com/nicoverbruggen/kobuild/releases/tag/v1.0.0-rc) with ARM Qt 6.5.2. Set `KOBUILD_KIT` to the folder containing `host/`, `qt6/` and `tools-6.5.2/`.
 
 ~~~sh
 python3 -m venv .venv
