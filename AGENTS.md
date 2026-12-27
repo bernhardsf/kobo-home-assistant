@@ -7,11 +7,9 @@
 
 ## Designing a Home Assistant view for Kobo
 
-- Keep the regular Home Assistant dashboard independent. Mirror a change when a Kobo equivalent exists. Ask before adding a new view or device to the reader.
-- Design for portrait, 1072 × 1448 physical pixels with a 90-pixel native header and a browser scale of 2. Test the dashboard at 536 × 679 CSS pixels. Use one navigation bar. Leave room for the overflow menu, Wi-Fi, battery, power badge and exit.
-- Prefer a white background, strong contrast, short mixed-case labels and large tap targets. Pair color with a shape, label or state. Keep the selected light's controls in a fixed area. Avoid auto-scrolling and full-screen redraws for individual changes.
-- Preserve server-side permissions and read-only views. Use synthetic data to test controls. Do not send commands to live devices during UI tests.
-- Test one, three and more than three tabs, long names, press and drag coordinates, loss of Wi-Fi and waking on a non-default tab. Allow input only after a fresh authenticated reply.
+- Follow the [Kobo dashboard style guide](.github/instructions/kobo-dashboard.instructions.md) for dashboard layouts, controls, navigation, permissions and testing. Compare with the [reference screenshots](README.md#kobo-example).
+- Mirror a change only where a Kobo equivalent exists. Ask before adding a new view or device. Test one, three and more than three tabs, long names and overflow alongside the Wi-Fi, power, battery and exit controls.
+- Keep the [starter dashboard](examples/home-assistant/dashboards/kobo-reader.yaml) and [reader tabs](examples/home-assistant/tabs.json) in sync. Use only placeholder entities and a generic floor plan. When sharing these rules with a Home Assistant repository, copy the style guide and link it from that repository's AGENTS.md.
 
 ## Documentation
 

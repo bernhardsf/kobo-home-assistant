@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="240" viewBox="0 0 520 240">
+  <title>Sample plan with living room on the left and kitchen on the right</title>
+  <rect width="520" height="240" fill="white"/>
+  <g stroke="#16201e" stroke-width="6" fill="none">
+    <rect x="14" y="14" width="492" height="212"/>
+    <path d="M260 14v110m0 68v34"/>
+  </g>
+  <g fill="#16201e" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="bold">
+    <text x="130" y="64">Living room</text>
+    <text x="390" y="64">Kitchen</text>
+  </g>
+  <!-- The dashboard positions live state icons at 25% and 75% across this diagram. -->
+</svg>

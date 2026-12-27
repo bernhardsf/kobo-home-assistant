@@ -1,0 +1,67 @@
+# Replace the two light IDs everywhere and the two scene IDs below.
+# These views use built-in Home Assistant cards.
+title: Kobo
+views:
+  - title: Floor plan
+    path: home
+    type: panel
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: picture-elements
+            image: /local/kobo/rooms.svg
+            elements:
+              - type: state-icon
+                entity: light.living_room
+                title: Living room
+                style:
+                  left: 25%
+                  top: 58%
+                tap_action:
+                  action: more-info
+              - type: state-icon
+                entity: light.kitchen
+                title: Kitchen
+                style:
+                  left: 75%
+                  top: 58%
+                tap_action:
+                  action: more-info
+          - type: tile
+            entity: light.living_room
+            name: Living room
+            features:
+              - type: light-brightness
+          - type: tile
+            entity: light.kitchen
+            name: Kitchen
+            features:
+              - type: light-brightness
+  - title: Scenes
+    path: scenes
+    type: panel
+    cards:
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: button
+            name: Reading
+            icon: mdi:book-open-page-variant
+            tap_action:
+              action: perform-action
+              perform_action: scene.turn_on
+              target:
+                entity_id: scene.reading
+              confirmation:
+                text: Activate the Reading scene?
+          - type: button
+            name: Evening
+            icon: mdi:weather-night
+            tap_action:
+              action: perform-action
+              perform_action: scene.turn_on
+              target:
+                entity_id: scene.evening
+              confirmation:
+                text: Activate the Evening scene?

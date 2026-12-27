@@ -20,6 +20,56 @@ Up to three tabs fit in the header. **⋮** lists four more per page. Selecting 
 
 **Import up to 64 tabs** · Edit the [sample JSON](../design/tabs.example.json), copy it to `.adds/kobrowser/v2/tabs.json` over USB and eject. Tap **Import JSON**, review and save. **Export JSON** writes `tabs-export.json` beside it. Keep credentials out of both files.
 
+<a name="kobo-dashboard" id="kobo-dashboard"></a>
+
+## 🏠 A separate dashboard for Kobo
+
+Home Assistant stores the views and controls. The Kobo stores the tab names, icons and paths. This example adds **Kobo** to the Home Assistant sidebar and leaves your default dashboard unchanged.
+
+<details>
+<summary><strong>Set up Floor plan and Scenes with built-in cards</strong></summary>
+
+**1. Copy two files to Home Assistant.** Use your configuration directory in place of `/config` if it differs. Create missing folders.
+
+| File | Destination |
+| --- | --- |
+| [Dashboard YAML](../examples/home-assistant/dashboards/kobo-reader.yaml) | `/config/dashboards/kobo-reader.yaml` |
+| [Generic room diagram](../examples/home-assistant/www/kobo/rooms.svg) | `/config/www/kobo/rooms.svg` |
+
+In the YAML, replace every occurrence of `light.living_room` and `light.kitchen` with dimmable lights, and `scene.reading` and `scene.evening` with your scenes. Files in [www](https://www.home-assistant.io/integrations/http/#hosting-files) are accessible without signing in. Keep private plans and secrets out of that folder.
+
+**2. Register the [dashboard](https://www.home-assistant.io/dashboards/dashboards/#adding-yaml-dashboards).** Back up `/config/configuration.yaml`. Merge this entry under any existing `lovelace` and `dashboards` keys. Use a free dashboard ID if `kobo-reader` already exists and update the tab paths to match.
+
+```yaml
+lovelace:
+  dashboards:
+    kobo-reader:
+      mode: yaml
+      title: Kobo
+      icon: mdi:tablet
+      show_in_sidebar: true
+      filename: dashboards/kobo-reader.yaml
+```
+
+**3. Check the configuration, then restart Home Assistant.** Open **Kobo** in the sidebar as the intended user. Verify the map at `/kobo-reader/home` and the second view at `/kobo-reader/scenes`. The lights and scenes are live once mapped. You can check the layout without triggering either.
+
+**4. Connect the tabs.** Export existing tabs first. Copy [tabs.json](../examples/home-assistant/tabs.json) to `.adds/kobrowser/v2/tabs.json` on the reader over USB. Eject, then choose **Settings → Dashboard & tabs → Custom tabs → Import JSON → Preview → Save dashboard**. Alternatively, add the two paths above manually.
+
+**To undo**, restore your previous reader tabs, remove only the new dashboard entry, check the configuration and restart. Remove the two sample files if unused.
+
+</details>
+
+<details>
+<summary><strong>Match the custom design in the screenshots</strong></summary>
+
+The [reference dashboard](../README.md#kobo-example) uses one [Panel view](https://www.home-assistant.io/dashboards/panel/) with a custom card. The card handles light selection, the fixed control area and three internal sections. The native header switches sections through a specialized adapter. Ordinary views use separate paths. Leave `section` out of their tab definitions.
+
+For a custom implementation, give your agent the [style guide](../.github/instructions/kobo-dashboard.instructions.md). Keep source files in the Home Assistant project. For example, register a standalone card module stored at `/config/www/kobo/panel.js` as a [JavaScript module](https://contributors.home-assistant.io/frontend/custom-ui/resources/) at `/local/kobo/panel.js`. Reference its registered card type from the dashboard YAML. The starter needs no module.
+
+A Panel view makes one card full width. It does not hide Home Assistant’s navigation. Limit any full-screen behavior to the Kobo view and keep the browser version easy to exit.
+
+</details>
+
 ## 🔋 Display and power
 
 <p align="center">

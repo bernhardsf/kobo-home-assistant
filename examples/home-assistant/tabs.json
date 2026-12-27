@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "first": 0,
+  "includeViews": false,
+  "tabs": [
+    {"name": "Floor plan", "path": "/kobo-reader/home", "icon": "floor-plan"},
+    {"name": "Scenes", "path": "/kobo-reader/scenes", "icon": "scenes"}
+  ]
+}

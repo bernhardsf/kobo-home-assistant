@@ -32,6 +32,8 @@ Unzip the release and open [design/index.html](design/index.html) locally. Selec
 2. Enter the server address, such as `https://ha.example.org`. Leave the dashboard path for the next screen. Tap **Test connection**, then **Sign in to Home Assistant**.
 3. Choose **Standard** for your existing navigation or **Custom tabs** for a compact header. Tap **Save dashboard** and **Open Home Assistant**.
 
+<a name="kobo-example" id="kobo-example"></a>
+
 ## 💡 A custom dashboard on the Clara Colour
 
 This fictional apartment has ten lamps and a Nest thermostat. Tap a bulb on the floor plan to adjust brightness and color without scrolling. Switch to **Scenes** to choose a preset for a room or a single lamp.
@@ -43,11 +45,13 @@ This fictional apartment has ten lamps and a Nest thermostat. Tap a bulb on the 
 
 *Native 1072 × 1448 preview with simulated device states. The home layout and scene controls come from a separately configured dashboard.*
 
-## 🤖 Design a Kobo view with an agent
+## 🤖 Build a dashboard like this
 
-Give Copilot or another coding agent the [project instructions](AGENTS.md) and this prompt.
+[Set up a separate Kobo dashboard](docs/settings.md#kobo-dashboard) with a sample floor plan and a second page for scenes. The starter uses built-in cards. The screenshots use a custom card that keeps the map still and swaps controls below it.
 
-> Create a separate portrait view for my Kobo. Keep the regular dashboard unchanged. Use large touch targets, high contrast and a fixed control area so selecting a light never scrolls the page. Preserve existing permissions. Test with simulated devices.
+Copy the [Kobo style guide](.github/instructions/kobo-dashboard.instructions.md) into your Home Assistant repository as `.github/instructions/kobo-dashboard.instructions.md`. For [Copilot](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions), adjust `applyTo` if your files live elsewhere. For agents using [AGENTS.md](AGENTS.md), link the guide from that file. Attach the two screenshots above and try this prompt.
+
+> Follow the Kobo style guide. Inspect my existing lights and scenes, then build a separate Kobo dashboard with Floor plan and Scenes. Use the two custom dashboard screenshots I provide as visual references. Show me the entity mapping and a 536 × 679 preview of each view. Leave my regular dashboard untouched and wait for approval before deploying.
 
 ## 🧪 Compatibility
 
