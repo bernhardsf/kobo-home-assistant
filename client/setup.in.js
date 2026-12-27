@@ -1,6 +1,9 @@
 (()=>{
  const config=PROFILE_CONFIG;
  if (self!==top || location.origin!==config.origin || !config.views.includes(location.href)) return;
+ const initialURL=location.href;
+ const sectionFor=i=>config.sections ? (config.views[i]===initialURL ? config.sections[i]-1 : -1) : i;
+ if(config.sections)config.private=sectionFor(config.views.indexOf(initialURL))>=0;
  const emit=window.claraAppRequest;
  const notify=(op)=>emit("NONCE:"+op);
  const parse=(payload,cb)=>{try{return JSON.parse(payload).callback===cb}catch{return false}};
@@ -21,10 +24,41 @@
    restored=false;
  });
  window.addEventListener("online",()=>{restored=true});
+ // Use only the current dashboard's rendered view tabs. Never query the
+ // registry or infer permissions from the complete Lovelace configuration.
+ function viewList(){
+   const views=[];
+   const base=location.pathname.split("/")[1];
+   if(!base)return views;
+   let root=document.querySelector("home-assistant");
+   for(const tag of ["home-assistant-main","ha-panel-lovelace","hui-root"]){
+     root=root?.shadowRoot?.querySelector(tag);
+   }
+   if(!root?.shadowRoot || root.lovelace?.editMode)return views;
+   for(const tab of root.shadowRoot.querySelectorAll("ha-tab-group-tab[data-path]")){
+     if(tab.hidden || tab.disabled || tab.hasAttribute("disabled") || tab.classList.contains("hide-tab") ||
+        tab.getAttribute("aria-hidden")==="true" || tab.getAttribute("aria-disabled")==="true" ||
+        tab.hasAttribute("aria-keyshortcuts"))continue;
+     const id=tab.dataset.path;
+     if(!id || /[\\/?#%]/.test(id) || id==="." || id==="..")continue;
+     const name=(tab.getAttribute("aria-label")||tab.textContent||id).trim().slice(0,24);
+     views.push({name,path:"/"+base+"/"+encodeURIComponent(id)});
+     if(views.length===128)break;
+   }
+   return views;
+ }
  function verified(ticket){
    verifiedSocket=ticket.socket;
    lostSocket=undefined;
    notify("online:"+ticket.epoch+":"+ticket.tab);
+   if(config.includeViews){
+     const report=()=>{
+       if(verifiedSocket!==ticket.socket || !ticket.connection.connected)return;
+       try{notify("views:"+ticket.epoch+":"+ticket.tab+":"+JSON.stringify(viewList()))}catch{}
+     };
+     report();
+     setTimeout(report,1200);
+   }
  }
  function retryStale(ticket,detail){
    const {connection,socket}=ticket;
@@ -56,7 +90,7 @@
  }
  window.addEventListener("clara-check", async ({detail})=>{
    if (!kioskPage() || !panelReady || !Number.isSafeInteger(detail?.epoch) ||
-       detail.epoch<generation || ![0,1,2].includes(detail.tab)) return;
+       detail.epoch<generation || ![0,1,2].includes(sectionFor(detail.tab))) return;
    if (generation===detail.epoch && pending && pending.card===activeCard?.host &&
        pending.connection===pending.card.h?.connection && pending.tab===detail.tab) {
      const ticket=pending;
@@ -67,7 +101,7 @@
    pending=undefined;
    let attempt;
    try {
-     rememberTab(detail.tab);
+     rememberTab(sectionFor(detail.tab));
      if (!restorePanel()) return;
      const card=activeCard.host, connection=card.h?.connection;
      if (connection && connection!==observedConnection) {
@@ -84,7 +118,7 @@
      attempt=pending={card,connection,socket:connection.socket,epoch:generation,tab:detail.tab,sent:performance.now()};
      const current=()=>pending===attempt && card===activeCard?.host && card.isConnected &&
        card.h?.connection===connection && connection.socket===attempt.socket &&
-       connection.connected!==false && desiredTab===attempt.tab;
+       connection.connected!==false && desiredTab===sectionFor(attempt.tab);
      let limit;
      try {
        await Promise.race([

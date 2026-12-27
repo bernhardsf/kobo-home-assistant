@@ -138,3 +138,64 @@ func TestColdBrowserNavigation(t *testing.T) {
 		}
 	})
 }
+
+// Load a transient fourth view through the actual browser pipe. No real
+// network, account or dashboard is involved.
+func TestExtraViewPipe(t *testing.T) {
+	prior := active
+	defer func() { active = prior }()
+	active = settings{Schema: 1, Origin: "https://offline.test", Mode: "custom", Path: "/", IncludeViews: true,
+		Tabs: []link{{Name: "Home", Path: "/dashboard/home"}, {Name: "Rooms", Path: "/dashboard/rooms"}, {Name: "Energy", Path: "/energy"}}}
+	desktopPipe(t, func(b *bridge) {
+		b.nonce = "fixture"
+		b.updates = make(chan string, 8)
+		if err := b.init(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.call("Fetch.enable", obj{"patterns": []obj{{"urlPattern": "*"}}}); err != nil {
+			t.Fatal(err)
+		}
+		r := control{b: b, epoch: 7}
+		r.receiveViews("7:0:[{\"name\":\"Deck\",\"path\":\"/dashboard/deck\"}]")
+		r.tab = 3
+		target := r.routes().url(r.tab)
+		if target != "https://offline.test/dashboard/deck?external_auth=1" {
+			t.Fatal("extra target")
+		}
+		r.prepareView(target)
+		b.send("Page.navigate", obj{"url": target})
+		for {
+			m, err := b.next()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Method == "Fetch.requestPaused" {
+				b.send("Fetch.fulfillRequest", obj{"requestId": m.Params.RequestID, "responseCode": 200,
+					"responseHeaders": []obj{{"name": "Content-Type", "value": "text/html"}},
+					"body":            base64.StdEncoding.EncodeToString([]byte("<!doctype html><title>Fixture</title>"))})
+				continue
+			}
+			b.event(m)
+			select {
+			case change := <-b.updates:
+				if id, ok := strings.CutPrefix(change, "script "); ok {
+					r.extraScript = id
+					continue
+				}
+				if change != "loading" || r.extraScript == "" {
+					t.Fatal("unregistered document", change)
+				}
+				if _, err := b.call("Runtime.evaluate", obj{"expression": "if(!window.externalApp)throw Error('no companion')"}); err != nil {
+					t.Fatal(err)
+				}
+				r.tab = 0
+				r.prepareView(active.url(0))
+				if r.extraScript != "" {
+					t.Fatal("temporary registration retained")
+				}
+				return
+			default:
+			}
+		}
+	})
+}

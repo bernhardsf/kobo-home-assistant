@@ -28,24 +28,26 @@ int main(int argc,char **argv){
         }
         wait();
     };
+    // Ignore the clock when comparing screens after navigation.
+    auto body=[](const QImage &img){return img.copy(0,100,1072,1348);};
     const auto empty=snap("welcome");
     // The primary button is nearly square, with only the very tip softened.
     assert(empty.pixelColor(62,896).lightness()<100);
     assert(empty.pixelColor(59,893).lightness()>200);
     tap(921,44);tap(210,740);tap(830,762);tap(331,1321);
-    assert(snap("after-battery")==empty);
+    assert(body(snap("after-battery"))==body(empty));
     tap(351,1091);auto rooms=snap("demo");
     tap(200,705);auto lamp=snap("light");assert(lamp!=rooms);
     tap(902,641);assert(snap("light-off")!=lamp);
     tap(500,312);tap(400,653);snap("scenes");
     tap(728,303);tap(791,988);snap("climate");
     tap(919,308);snap("energy");
-    tap(101,167);assert(snap("again")==empty);
+    tap(101,167);assert(body(snap("again"))==body(empty));
     tap(470,947);snap("connect");
     tap(201,332);snap("keyboard");
     tap(121,175);tap(121,175);
     tap(301,1250);snap("settings");
-    tap(190,649);snap("display");
+    tap(190,960);snap("display");
     tap(535,435);assert(preference(folder+"settings/front-light-level")=="49");
     tap(210,747);snap("timers");tap(700,795);
     assert(preference(folder+"settings/sleep-seconds")=="3600");
@@ -60,15 +62,81 @@ int main(int argc,char **argv){
     assert(Profile(folder).save(profile));
     assert(persist(folder+"session-"+QString(32,'a'),"fixture"));
     home=new Home(&root,folder);wait();
-    assert(home->autoOpen());snap("home");
-    tap(249,1083);tap(315,463);snap("tabs");
-    tap(130,1321);tap(770,321);snap("more");
-    tap(409,506);tap(122,173);tap(260,534);snap("edit-tab");
-    tap(100,171);tap(846,1017);snap("more-links");
-    tap(304,543);tap(201,967);tap(801,1337);
+    assert(home->autoOpen());const auto linked=snap("home");
+    tap(935,1200);assert(body(snap("power"))!=body(linked));
+    tap(500,1146);assert(body(snap("cancel-power"))==body(linked));
+    tap(200,956);assert(body(snap("launched-demo"))==body(rooms));
+    tap(101,167);assert(body(snap("return-home"))==body(linked));
+    tap(249,835);const auto settings=snap("connected-settings");
+    assert(body(settings)!=body(linked));
+    for(auto y:{397,519,641,900,1022,1144,1266,1388}){
+        assert(settings.pixelColor(72,y-1).lightness()<210);
+    }
+    tap(655,48);auto battery=snap("brightness");
+    tap(490,1328);assert(body(snap("after-brightness"))==body(settings));
+    tap(935,48);assert(body(snap("battery"))==body(battery));tap(100,164);
+    tap(970,455);snap("connection");tap(100,164);
+    tap(960,700);snap("startup");tap(501,340);assert(!home->autoOpen());
+    tap(500,340);assert(home->autoOpen());tap(100,164);
+    tap(310,1082);snap("sleep");tap(490,510);assert(!Profile(folder).option("resume"));
+    tap(490,510);tap(100,164);
+    tap(190,1210);snap("language");tap(100,164);
+    tap(190,1322);snap("system");tap(100,164);
+    assert(body(snap("after-options"))==body(settings));
+    tap(315,574);snap("tabs");
+    tap(130,1321);tap(865,321);snap("more");
+    tap(409,506);tap(122,173);tap(260,554);snap("edit-tab");
+    tap(100,171);tap(864,561);snap("more-links");
+    tap(407,657);tap(201,1040);tap(801,1337);
     assert(Profile(folder).data.value("tabs").toArray().size()==5);
+    delete home;
+    profile["mode"]="private";profile["first"]=0;profile["reader"]=true;
+    profile["account"]="Kobo";
+    profile["origin"]="https://a-long-server-address-for-the-test.example.test:8123";
+    assert(Profile(folder).save(profile));
+    home=new Home(&root,folder);wait();
+    snap("reader-home");
+    tap(210,835);snap("reader-settings");
+    tap(200,455);const auto longServer=snap("long-address");
+    // On a two-line row the value starts below the label.
+    bool secondLine=false;
+    for(int y=352;y<392;y++)for(int x=60;x<280;x++)
+        if(longServer.pixelColor(x,y).lightness()<150)secondLine=true;
+    assert(secondLine);
+    tap(100,164);tap(140,164);
+    tap(200,835);tap(212,586);snap("reader-draft");
+    tap(712,1034);
+    auto exported=QJsonDocument::fromJson(preference(folder+"tabs-export.json")).object();
+    assert(exported.size()==4&&exported["version"].toInt()==1&&exported["tabs"].toArray().size()==3);
+    assert(exported["tabs"].toArray().at(2).toObject()["section"].toInt()==3);
+    assert(!exported.contains("key")&&!exported.contains("origin"));
+    assert(Profile(folder).mode()=="private");
+    auto bad=exported;
+    bad["tabs"]=QJsonArray{QJsonObject{{"name","Unsafe"},{"path","//another.test"}}};
+    bad["first"]=0;
+    assert(tabFile(bad,"https://home.test").isEmpty());
+    auto saved=preference(folder+"profile.json");
+    assert(persist(folder+"tabs.json","{"));
+    tap(231,1040);assert(preference(folder+"profile.json")==saved);
+    auto rows=exported["tabs"].toArray();
+    for(int i=3;i<64;++i)rows.append(QJsonObject{{"name","Tab "+QString::number(i)},{"path","/dashboard/"+QString::number(i)}});
+    exported["tabs"]=rows;exported["first"]=63;
+    exported["key"]="ignore";
+    assert(persist(folder+"tabs.json",QJsonDocument(exported).toJson()));
+    tap(244,1030);tap(830,552);snap("last-page");
+    tap(460,772);snap("previous-page");tap(240,1100);
+    tap(910,769);tap(252,1303);tap(103,343); // Previous, then index 48
+    tap(710,1335);
+    auto after=Profile(folder);
+    assert(after.data["tabs"].toArray().size()==64 && after.data["first"].toInt()==48);
+    assert(after.linked()&&after.mode()=="custom");
+    tap(235,837);tap(213,572);tap(212,551);tap(863,566);tap(715,490);
+    tap(610,916);tap(744,488); // Move from 1 to 4, preserving the default.
+    tap(719,1320);tap(755,1330);
+    assert(Profile(folder).data["tabs"].toArray().at(3).toObject()["icon"]=="car");
+    tap(300,1082);assert(!home->isVisible());
     assert(localPath("https://house","https://house/rooms/2")=="/rooms/2");
-    for(auto url:{"//other.example/x","https://another.test/dashboard","/a/../b","/%2fhost","/api/services","/x?token=bad","/x\\test"})
+    for(auto url:{"//other.example/x","https://another.test/dashboard","/a/../b","/%2fhost","/api/services","/x?token=bad","/x?%74oken=bad","/x\\test"})
         assert(localPath("https://house",url).isEmpty());
     assert(originOf("https://user:pass@host").isEmpty());
     assert(originOf("https://house:443/")=="https://house");

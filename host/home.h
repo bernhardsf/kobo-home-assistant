@@ -1,7 +1,6 @@
 #pragma once
 #include "toolbar.h"
 #include "style.h"
-#include "welcome-art.h"
 #include <QDateTime>
 #include <QTimeZone>
 
@@ -12,12 +11,12 @@ class Home final : public QWidget {
     struct Target {QRect rect;QString action;};
     QList<Target> targets;
     QPainter *pen=nullptr;
-    const QColor ink{"#122d38"},muted{"#49636b"},rule{"#a5b6b9"},paper{Qt::white};
+    const QColor ink{"#141414"},muted{"#505050"},rule{"#bababa"},paper{Qt::white};
     Profile config;
     Keyboard keys;
     QString batteryReturn="home",page="home",from="home",field,edit,previous,pressed,notice,verified,server;
     QJsonObject draft,link;
-    int index=0,offset=0,choice=0;
+    int index=0,position=0,offset=0,choice=0;
     QTimer timer;
     QPointer<QProcess> task;
     bool checking=false,available=false,connected=false;
@@ -28,19 +27,25 @@ class Home final : public QWidget {
     const QStringList languages{"en","de","es","ja","fr","it"};
     const QList<int> delays{15,30,60,120,300,600,1800,3600,10800,21600,43200,86400,0};
     const QStringList refresh{"Changes","Every page"};
-    const QStringList types{"standard","custom","demo","private"};
-    const QStringList modes{"Standard","Custom tabs","Demo","Reader"};
+    const QStringList types{"standard","custom","demo"};
+    const QStringList modes{"Standard","Custom tabs","Demo"};
     static QString delay(int value){
         if(value==0)return "Never";
         if(value<60)return QString::number(value)+" s";
         if(value<3600)return QString::number(value/60)+" min";
         return QString::number(value/3600)+" h";
     }
-    QString dashboard()const{
-        if(config.mode()=="demo")return "Demo apartment";
-        if(config.mode()=="private")return "Floor plan · Scenes · Tesla";
-        if(config.mode()=="custom")return Navigation::from(config.data).labels.value(config.data.value("first").toInt());
-        return config.value("path","/");
+    QString dashboardSummary()const{
+        if(config.mode()=="demo")return "Demo";
+        if(config.mode()=="standard")return "Standard";
+        const int count=Navigation::from(config.data).count();
+        return count==1?"1 tab":QString::number(count)+" tabs";
+    }
+    QString connectionStatus()const{
+        if(offlineDemo())return "Local demo";
+        if(!connected)return "Wi-Fi offline";
+        if(checking)return "Checking server…";
+        return available?"Server reachable":"Server unavailable";
     }
     QString version()const{return "Kobo Home Assistant  ·  v" KOBO_RELEASE;}
     void hit(QRect r,QString a){if(!a.isEmpty())targets.append({r,a});}
@@ -50,16 +55,17 @@ class Home final : public QWidget {
         pen->setFont(f);pen->setPen(color.isValid()?color:ink);
         pen->drawText(r,align,align&Qt::TextWordWrap?t:QFontMetrics(f).elidedText(t,Qt::ElideRight,r.width()));
     }
-    void icon(QRect r,QString name,bool inverse=false){
-        static const auto img=QImage::fromData(symbols,sizeof(symbols),"PNG");
-        static const auto light=[](){auto i=img.copy();i.invertPixels();return i;}();
-        int i=0;
-        for(auto key:iconKeys){
-            if(name==key){pen->drawImage(r,inverse?light:img,QRect(i*48,0,48,48));return;}
-            ++i;
-        }
+    void title(QRect r,QString label,int size,int align=Qt::AlignLeft|Qt::AlignVCenter){
+        QFont f("Georgia");
+        f.setStyleHint(QFont::Serif);f.setPixelSize(size);f.setBold(true);
+        while(size>32&&QFontMetrics(f).horizontalAdvance(label)>r.width())f.setPixelSize(--size);
+        pen->setFont(f);pen->setPen(ink);
+        pen->drawText(r,align,label);
     }
-    void line(int y){pen->fillRect(60,y,952,2,rule);}
+    void icon(QRect r,QString name,bool inverse=false){
+        drawGlyph(*pen,r,name,inverse);
+    }
+    void line(int y,bool strong=false){pen->fillRect(60,y,952,strong?3:2,strong?ink:rule);}
     void button(QRect r,QString label,QString action,bool dark=false,QString glyph={}){
         hit(r,action);
         pen->setPen(QPen(action.isEmpty()?rule:ink,3));
@@ -80,26 +86,49 @@ class Home final : public QWidget {
         button({60,y,462,112},l,a,false,left);
         button({550,y,462,112},r,b,false,right);
     }
-    void heading(QString title,QString back="settings"){
-        button({60,126,96,94},"",back);icon({82,147,52,52},"back");
-        text({185,113,825,114},title,56,true);
+    void heading(QString label,QString back="settings"){
+        const bool overview=page=="settings";
+        hit({60,101,overview?234:96,134},back);
+        pen->save();
+        pen->translate(82,168);pen->rotate(180);
+        icon({-24,-24,48,48},"next");
+        pen->restore();
+        if(overview){
+            text({112,101,174,134},"Home",37);
+            text({294,101,484,134},label,55,true,Qt::AlignCenter);
+        }else text({159,101,853,134},label,55,true);
+        line(235,true);
     }
     void note(int y,QString label,int h=114){
         text({62,y,948,h},label,33,false,Qt::AlignVCenter|Qt::TextWordWrap,muted);
     }
-    void row(int y,QString title,QString subtitle,QString action={},QString symbol={},int height=138){
+    // Reserve the value column for short summaries. URLs and long labels
+    // use the full width on a second line, in the same touch rectangle.
+    void row(int y,QString label,QString value,QString action={},int height=138){
         hit({60,y,952,height},action);
-        int x=60;
-        if(!symbol.isEmpty()){icon({60,y+height/2-23,46,46},symbol);x+=75;}
-        text({x,y+height/2-52,913-x,54},title,39,true);
-        text({x,y+height/2+2,917-x,52},subtitle,31,false,Qt::AlignVCenter|Qt::AlignLeft,muted);
-        if(!action.isEmpty())icon({967,y+height/2-20,40,40},"next");
-        line(y+height-1);
+        const int space=action.isEmpty()?952:887;
+        auto f=font();f.setBold(false);f.setPixelSize(40);
+        const int left=QFontMetrics(f).horizontalAdvance(label)+32;
+        f.setPixelSize(35);
+        if(left+QFontMetrics(f).horizontalAdvance(value)>space){
+            text({60,y+height/2-51,space,54},label,39);
+            text({60,y+height/2+3,space,48},value,33,false,Qt::AlignVCenter|Qt::AlignLeft,muted);
+        }else{
+            text({60,y,left,height},label,40);
+            text({60+left,y,space-left,height},value,35,false,Qt::AlignVCenter|Qt::AlignRight,muted);
+        }
+        if(!action.isEmpty()){
+            const bool choice=action.startsWith("choose:");
+            pen->save();pen->translate(992,y+height/2);
+            if(choice)pen->rotate(90);
+            icon({-19,-19,38,38},"next");pen->restore();
+        }
+        line(y+height-2);
     }
     void toggle(int y,QString title,QString key,bool fallback=true){
         hit({60,y,952,115},"toggle:"+key);
-        text({60,y,815,115},title,37,true);
-        const bool on=config.option(key,fallback);
+        text({60,y,850,115},title,40);
+        const bool on=key=="includeViews"?draft.value(key).toBool():config.option(key,fallback);
         pen->setPen(QPen(ink,3));pen->setBrush(on?ink:paper);drawControlFrame(*pen,QRect(948,y+27,57,57));
         if(on)icon({954,y+33,45,45},"check",true);
         line(y+114);
@@ -108,61 +137,72 @@ class Home final : public QWidget {
         auto time=QDateTime::currentDateTime();
         QTimeZone zone(config.value("zone").toUtf8());
         if(zone.isValid())time=time.toTimeZone(zone);
-        text({52,0,400,88},time.toString("HH:mm"),37,true);
-        icon({740,20,48,48},connected?"wifi":"offline");icon({824,21,47,47},"battery");
-        text({880,0,145,88},(charging?"+ ":"")+ (batteryPct>=0?QString::number(batteryPct)+"%":QString("—")),36,true);
-        hit({806,0,260,88},"battery");pen->fillRect(0,88,1072,2,rule);
+        text({60,0,400,96},time.toString("HH:mm"),35,true);
+        icon({740,24,48,48},connected?"wifi":"offline");icon({824,24,48,48},"battery");
+        text({880,0,145,96},(charging?"+ ":"")+ (batteryPct>=0?QString::number(batteryPct)+"%":QString("—")),35);
+        if(page=="home"||page=="settings"){
+            icon({632,24,48,48},"sun");
+            hit({602,0,108,96},"battery");
+            hit({806,0,260,96},"battery");
+        }
+    }
+    void homeAction(int y,QString label,QString action,QString glyph){
+        hit({60,y,952,128},action);
+        icon({60,y+40,48,48},glyph);
+        text({132,y,810,128},label,41);
+        icon({973,y+45,38,38},"next");
+        if(action!="power")line(y+126);
     }
     void welcome(){
+        static const auto image=QImage::fromData(hills,sizeof(hills),"PNG").convertToFormat(QImage::Format_Grayscale8);
         if(!config.linked()){
-            static const auto image=QImage::fromData(hills,sizeof(hills),"PNG");
             pen->drawImage(64,160,image);
-            text({60,566,952,106},"Home Assistant",72,true,Qt::AlignCenter);
+            title({60,566,952,106},"Home Assistant",72,Qt::AlignCenter);
             text({100,685,872,135},"Connect to your home or explore a sample apartment on your Kobo.",39,false,Qt::AlignCenter|Qt::TextWordWrap,muted);
             full(894,"Connect Home Assistant","connect",true,"arrow");
             full(1036,"Try the demo","demo",false,"demo");
             pair(1178,"Device settings","settings","Kobo Home","reader","settings","book");
         }else{
-            static const auto logo=QImage::fromData(launchPng,sizeof(launchPng),"PNG");
-            pen->drawImage(QRect(62,167,199,199),logo,QRect(318,0,324,324));
-            text({301,174,708,100},"Home Assistant",62,true);
-            QString status=offlineDemo()?"Local demo":!connected?"Wi-Fi offline":checking?"Checking server…":available?"Server reachable":"Server unavailable";
-            icon({304,291,41,41},available&&connected?"success":"info");
-            text({365,274,640,74},status,35,true);line(423);
-            const QStringList labels{"Server","Account","Dashboard"},icons{"server","user","grid"};
-            const QStringList vals{config.value("origin"),config.value("account","Home Assistant"),dashboard()};
-            for(int i=0;i<3;++i){
-                int y=425+i*122;
-                icon({60,y+39,44,44},icons[i]);text({131,y,270,121},labels[i],37,true);
-                text({414,y,590,121},vals[i],34,false,Qt::AlignVCenter|Qt::AlignRight);
-                line(y+121);
-            }
-            if(!offlineDemo()&&(!available||!connected))note(795,"Settings and the demo work offline.",81);
-            full(894,config.mode()=="demo"?"Open demo":"Open Home Assistant","open",true,"arrow");
-            pair(1036,"Settings","settings","Demo","demo","settings","demo");
-            pair(1178,"Kobo Home","reader","Power off","power","book","power");
+            static const auto banner=image.scaledToWidth(780,Qt::SmoothTransformation);
+            pen->drawImage(146,109,banner);
+            title({60,432,952,95},"Home Assistant",73,Qt::AlignCenter);
+            QString status=connectionStatus();
+            const QString account=config.value("account");
+            if(!offlineDemo()&&!account.isEmpty())status+=" · "+account;
+            auto f=font();f.setPixelSize(35);f.setBold(false);
+            const int w=qMin(880,QFontMetrics(f).horizontalAdvance(status)+6);
+            icon({(1072-w-56)/2,542,40,40},connected&&available&&!offlineDemo()?"success":"info");
+            text({(1072-w+56)/2,529,w,66},status,35,false,Qt::AlignCenter);
+            full(628,offlineDemo()?"Open demo":"Open Home Assistant","open",true,"arrow");
+            homeAction(770,"Settings","settings","settings");
+            homeAction(898,"Try the demo","demo","demo");
+            homeAction(1026,"Kobo Home","reader","book");
+            homeAction(1154,"Power off","power","power");
         }
         text({50,1330,972,92},version(),29,false,Qt::AlignCenter,muted);
     }
     void overview(){
         heading("Settings","home");
-        row(272,"Home Assistant",config.linked()?config.value("origin"):"Set up a connection","connect","server",152);
-        row(424,"Dashboard & tabs",config.linked()?dashboard():"Choose views after sign-in",config.linked()?"dashboard":"","grid",152);
-        row(576,"Display",config.pref("front-light-level","15")+"% brightness","display","sun",152);
-        row(728,"Sleep & power","Sleep after "+delay(config.pref("sleep-seconds","600").toInt()),"sleep","moon",152);
-        row(880,"Language & time",langs.value(languages.indexOf(config.pref("language","en"))),"locale","globe",152);
-        row(1032,"Startup",config.option("boot",false)?"Open automatically":"Show Home first","startup","power",152);
-        row(1184,"System","Version, recovery and reset","system","info",152);
+        const bool linked=config.linked();
+        title({60,294,952,81},"Home Assistant",52);line(394,true);
+        row(397,"Connection",linked?connectionStatus():"Set up","connect",122);
+        row(519,"Dashboard & tabs",linked?dashboardSummary():"Sign in first",linked?"dashboard":"",122);
+        row(641,"Startup",config.option("boot",false)?"Auto-open":"Home","startup",122);
+        title({60,797,952,81},"Device",52);line(897,true);
+        row(900,"Display",config.pref("front-light-level","15")+"% brightness","display",122);
+        row(1022,"Sleep & power",delay(config.pref("sleep-seconds","600").toInt()),"sleep",122);
+        row(1144,"Language & time",langs.value(languages.indexOf(config.pref("language","en"))),"locale",122);
+        row(1266,"System","v" KOBO_RELEASE,"system",122);
     }
     void connection(){
         heading("Home Assistant",from);
-        row(275,"Server address",server,"address","server");
+        row(275,"Server address",server,"address");
         const bool lan=server.startsWith("http:");
         bool same=config.linked()&&config.value("origin")==server;
         full(454,checking?"Testing…":"Test connection",checking?"":"probe",false,"wifi");
         note(587,lan?"HTTP is unencrypted. Only use it on a trusted local network.":"Enter the server address without a dashboard path.");
         if(same){
-            row(730,"Account label",config.value("account","Home Assistant"),"account","user");
+            row(730,"Account label",config.value("account","Home Assistant"),"account");
             pair(914,"Sign out","signout","Sign in again",verified==server?"sign":"", "user","lock");
         }else{
             note(713,"Home Assistant handles your password and verification. Your current setup stays in place until sign-in succeeds.",159);
@@ -173,39 +213,42 @@ class Home final : public QWidget {
     void dashboardPage(){
         heading("Dashboard & tabs","settings");
         auto type=draft.value("mode").toString();
-        int n=config.option("reader",false)?4:3;
-        for(int i=0;i<n;++i)button({60+952*i/n,274,952/n-4,96},modes[i],"mode:"+types[i],type==types[i]);
+        for(int i=0;i<3;++i)button({60+318*i,267,314,96},modes[i],"mode:"+types[i],type==types[i]);
+        bool ready=true;
         if(type=="custom"){
-            const auto items=draft.value("tabs").toArray();
-            note(388,"First three tabs stay visible. Find the rest under ⋮.",83);
-            for(int i=0;i<4&&offset+i<items.size();++i){
-                auto item=items[offset+i].toObject();
-                row(483+i*122,QString::number(offset+i+1)+"   "+item.value("name").toString(),item.value("path").toString(),"edit:"+QString::number(offset+i),"edit",121);
+            const auto nav=Navigation::from(draft);
+            ready=!nav.labels.isEmpty();
+            title({60,397,580,96},"Header tabs",46);
+            button({718,397,294,94},"Add tab",nav.pins<maxPins?"add":"",false,"plus");
+            if(previewMore){draftHeader(522,true);return;}
+            if(ready){
+                note(629,"Tap a tab to edit it. The first three stay visible.",76);
+                row(712,"Default tab",nav.labels[nav.first],nav.pins>1?"choose:first":"",112);
+            }else{
+                text({60,518,952,123},"No tabs yet",41,true,Qt::AlignCenter);
+                note(662,"Add a tab or import tabs.json from the USB app folder.");
             }
-            button({60,984,330,94},"+ Add tab",items.size()<10?"add":"");
-            button({410,984,283,94},"Previous",offset>0?"prev":"");
-            button({715,984,297,94},"Next",offset+4<items.size()?"next":"");
-            row(1085,"Default tab",items.isEmpty()?QString("Add a tab"):items.at(draft.value("first").toInt()).toObject().value("name").toString(),items.size()>1?"choose:first":"","grid",122);
+            toggle(830,"Include Home Assistant views","includeViews",false);
+            pair(976,"Import JSON","import","Export JSON",ready?"export":"","upload","download");
+            note(1102,"USB folder   .adds/kobrowser/v2/",82);
         }else if(type=="standard"){
             note(405,"Home Assistant supplies the dashboard and its navigation.");
-            row(572,"Dashboard URL",draft.value("path").toString("/"),"path","link");
-        }else if(type=="private"){
-            note(410,"Use this reader’s existing single-page dashboard and its three built-in controls.");
-            row(570,"Dashboard URL",draft.value("reader_path").toString(),"","link");
+            row(572,"Dashboard URL",draft.value("path").toString("/"),"path");
         }else note(420,"Try eight lights, four scenes, climate and energy offline. The demo never sends a command to your home.");
-        button({60,1278,356,107},"Preview","preview",false,"demo");
-        button({444,1278,568,107},"Save dashboard","save",true,"check");
+        button({60,1278,356,107},"Preview",ready?"preview":"",false,"demo");
+        button({444,1278,568,107},"Save dashboard",ready?"save":"",true,"check");
+        if(type=="custom"&&ready)draftHeader(522,true);
     }
     void editTab(){
-        heading("Edit tab","return-draft");
-        row(302,"Name",link.value("name").toString("Enter a name"),"name","edit");
-        row(462,"Home Assistant URL",link.value("path").toString("Enter a path"),"url","link");
-        note(626,"Use a path or a full address on the same Home Assistant server.");
         const auto list=draft.value("tabs").toArray();
-        if(index<list.size()){
-            pair(785,"Move earlier",index>0?"earlier":"","Move later",index+1<list.size()?"later":"");
-            full(934,"Remove tab","remove");
-        }
+        heading(index<list.size()?"Edit tab":"Add tab","return-draft");
+        row(255,"Name",link.value("name").toString("Enter a name"),"name",119);
+        row(375,"Home Assistant URL",link.value("path").toString("Enter a path"),"url",119);
+        row(495,"Icon",iconTitles.value(tabIcons.indexOf(link.value("icon").toString("link"))),"choose:icon",119);
+        row(615,"Open",link.contains("section")?"Section "+QString::number(link.value("section").toInt()):QString("Whole page"),"choose:section",119);
+        note(748,"Use sections only for a compatible single-page dashboard.",90);
+        row(850,"Position",positionLabel(position),"choose:position",118);
+        if(index<list.size())full(1000,"Remove tab","remove");
         full(1270,"Done","save-link",true,"check");
     }
     void editPage(){
@@ -224,41 +267,53 @@ class Home final : public QWidget {
     void options(){
         if(page=="display"||page=="battery"){
             heading(page=="battery"?"Battery":"Display",page=="battery"?batteryReturn:"settings");
-            text({60,277,950,85},"Brightness   "+config.pref("front-light-level","15")+"%",41,true);
+            text({60,277,700,85},"Brightness",41,true);
+            text({760,277,250,85},config.pref("front-light-level","15")+"%",41,true,Qt::AlignVCenter|Qt::AlignRight);
             slider(382,qBound(1,config.pref("front-light-level","15").toInt(),100),"brightness");
-            row(535,"Light off after",delay(config.pref("front-light-seconds","30").toInt()),"choose:front-light-seconds","sun");
-            row(696,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds","moon");
-            row(866,"Screen redraw",config.value("refresh","Changes"),"choose:refresh","demo");
+            row(535,"Light off after",delay(config.pref("front-light-seconds","30").toInt()),"choose:front-light-seconds");
+            row(696,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds");
+            row(866,"Screen redraw",config.value("refresh","Changes"),"choose:refresh");
             note(1013,"Brightness applies when you open the dashboard. Battery and Display share the same settings.");
         }else if(page=="sleep"){
             heading("Sleep & power");
-            row(280,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds","moon");
+            row(280,"Sleep after",delay(config.pref("sleep-seconds","600").toInt()),"choose:sleep-seconds");
             toggle(463,"Resume dashboard on wake","resume");
             toggle(590,"Warn below 10% battery","warning");
-            row(756,"Sleep screen","Kobo default","","moon");
+            row(756,"Sleep screen","Kobo default","");
             note(930,"Your Kobo handles sleep and keeps its current artwork. Turning off resume returns you to Home after sleep.");
         }else if(page=="startup"){
             heading("Startup");toggle(300,"Open Home Assistant on boot","boot",false);
             note(465,"Tap during startup to stay on Home. Opening the dashboard requires a signed-in account and Wi-Fi.");
         }else if(page=="locale"){
             heading("Language & time");
-            row(310,"Dashboard language",langs.value(languages.indexOf(config.pref("language","en"))),"choose:language","globe");
-            row(480,"Home clock",config.value("zone","Local time"),"choose:zone","globe");
+            row(310,"Dashboard language",langs.value(languages.indexOf(config.pref("language","en"))),"choose:language");
+            row(480,"Home clock",config.value("zone","Local time"),"choose:zone");
             note(654,"The launcher uses English. The language setting applies to reader controls and supported dashboards.");
         }else{
             heading("System");
-            row(280,"Software",version(),"","info");
-            row(425,"Wi-Fi",connected?"Network route available":"No network route","wifi","wifi");
-            row(570,"Account",config.linked()?"Session saved":"Signed out","","user");
-            row(715,"Recovery","Return to Kobo Home","reader","book");
-            row(860,"Reset preferences","Keep your connection and sign-in","reset","reset");
+            row(280,"Software",version(),"");
+            row(425,"Wi-Fi",connected?"Network route available":"No network route","wifi");
+            row(570,"Account",config.linked()?"Session saved":"Signed out","");
+            row(715,"Recovery","Return to Kobo Home","reader");
+            row(860,"Reset preferences","Keep your connection and sign-in","reset");
         }
-        full(1275,"Done",page=="battery"?batteryReturn:"settings",true,"check");
+        full(1275,"Done",page=="battery"?batteryReturn:"settings",true);
+    }
+    QString positionLabel(int i)const{
+        return QString::number(i+1)+(i<3?" · Header":" · More tabs");
     }
     QStringList choices()const{
+        if(field=="position"){
+            QStringList positions;
+            int n=qMax(index+1,int(draft.value("tabs").toArray().size()));
+            for(int i=0;i<n;++i)positions<<positionLabel(i);
+            return positions;
+        }
         if(field=="language")return langs;
         if(field=="zone")return zones;
         if(field=="refresh")return refresh;
+        if(field=="icon")return iconTitles;
+        if(field=="section")return {"Whole page","Section 1","Section 2","Section 3"};
         if(field=="first")return Navigation::from(draft).labels;
         QStringList list;
         for(auto t:delays){list<<delay(t);if(field=="front-light-seconds"&&t==600)break;}
@@ -267,7 +322,11 @@ class Home final : public QWidget {
     void choose(){
         heading("Choose an option",previous);
         auto list=choices();int cols=list.size()>7?2:1;
-        for(int i=0;i<list.size();++i)button({60+i%cols*486,296+i/cols*149,cols==2?465:950,108},list[i],"pick:"+QString::number(i),choice==i);
+        bool paged=list.size()>14;
+        int start=paged?offset:0;
+        for(int i=start;i<list.size()&&i<start+(paged?12:14);++i)
+            button({60+(i-start)%cols*486,296+(i-start)/cols*149,cols==2?465:950,108},list[i],"pick:"+QString::number(i),choice==i,field=="icon"?tabIcons[i]:QString());
+        if(paged)pair(1245,"Previous",offset?"prev":"","Next",offset+12<list.size()?"next":"");
     }
     void confirmation(){
         bool power=page=="power",reset=page=="reset",http=page=="http";

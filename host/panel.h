@@ -122,6 +122,7 @@ class Panel final : public QObject {
     Job *job=nullptr;
     Session state;
     Navigation nav;
+    int menuPage=0;
     Keyboard keys;
     QPoint pressAt;
     bool expanded=false,typing=false;
@@ -212,6 +213,11 @@ class Panel final : public QObject {
         gesture=-1;
     }
     void resume(){
+        if(nav.includeViews&&state.tab<nav.pins){
+            nav.labels=nav.labels.mid(0,nav.pins);
+            state.count=nav.count();
+            if(expanded){expanded=false;surface->update(210,90,540,530);}
+        }
         state.resume();
         send("resume "+QByteArray::number(qulonglong(state.epoch))+" "+QByteArray::number(state.tab));
         sinceProbe.start();
@@ -341,6 +347,11 @@ class Panel final : public QObject {
         }
     }
     void launch(){
+        if(nav.includeViews){
+            nav.labels=nav.labels.mid(0,nav.pins);
+            state.count=nav.count();
+            if(state.tab>=state.count)state.tab=nav.first;
+        }
         state.retry();
         loadLanguage();
         startup={Startup::Opening,hasRoute()};
@@ -360,7 +371,7 @@ class Panel final : public QObject {
             else pause();
         });
         connect(&p,&QProcess::readyReadStandardOutput,this,[this]{
-            while(job && job->process.canReadLine())output(job->process.readLine(128).trimmed());
+            while(job && job->process.canReadLine())output(job->process.readLine(32768).trimmed());
         });
         connect(&p,&QProcess::errorOccurred,this,[this](QProcess::ProcessError){error();});
         connect(&p,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this]{error();});
@@ -373,7 +384,19 @@ class Panel final : public QObject {
     }
     void output(const QByteArray &line){
         auto fields=line.split(' ');
-        if(line.startsWith("trace ")){
+        if(line.startsWith("views ")&&nav.includeViews&&state.accepts()&&state.tab<nav.pins){
+            const auto entries=QJsonDocument::fromJson(line.mid(6));
+            if(!entries.isArray()||entries.array().size()>maxPins)return;
+            auto labels=nav.labels.mid(0,nav.pins);
+            for(const auto &item:entries.array())labels<<item.toString();
+            if(labels==nav.labels)return;
+            cancel();nav.labels=labels;state.count=nav.count();
+            if(expanded){expanded=false;surface->update(210,90,540,530);}
+            top();
+        }else if(fields.size()==2&&fields[0]=="fallback"&&state.tab>=nav.pins){
+            int pin=fields[1].toInt();
+            if(pin>=0&&pin<nav.pins){state.tab=pin;resume();}
+        }else if(line.startsWith("trace ")){
             note(line.constData());
         }else if(line=="attached"){
             linked=true;
@@ -482,8 +505,7 @@ class Panel final : public QObject {
     int hit(QPoint p)const{
         if(!surface || !surface->rect().contains(p))return -1;
         if(expanded && p.y()>=bar){
-            for(int i=3;i<nav.count();++i)if(nav.row(i).contains(p))return 100+i;
-            return 21;
+            return nav.menuHit(p,menuPage);
         }
         if(typing && p.y()>=988)return 23;
         if(p.y()>=bar)return state.accepts()?5:-1;
@@ -530,9 +552,14 @@ class Panel final : public QObject {
             repaintPanel();return;
         }
         if(action==20){
-            expanded=!expanded;repaintPanel();return;
+            expanded=!expanded;menuPage=nav.pageFor(state.tab);
+            top();surface->update(210,90,540,530);return;
         }
-        if(expanded){expanded=false;repaintPanel();}
+        if(expanded&&(action==24||action==25)){
+            menuPage+=action==24?-1:1;
+            surface->update(210,90,540,530);return;
+        }
+        if(expanded){expanded=false;top();surface->update(210,90,540,530);}
         if(action==21)return;
         if(action==6){
             if(state.phase==Session::Failed)launch();
@@ -549,11 +576,13 @@ class Panel final : public QObject {
         else if(action>=0){
             int next=action>=100?action-100:action;
             bool changed=state.tab!=next;
+            const auto panel=nav.panels.value(state.tab);
+            const bool samePanel=!panel.isEmpty()&&panel==nav.panels.value(next);
             if(!state.choose(next))return;
-            if(!nav.legacy&&changed){
+            if(!nav.legacy&&!samePanel&&changed){
                 state.reconnect(true);idle.stop();startup.stage=Startup::Opening;
                 unavailable=false;wakeCheck.stop();resume();repaintPanel();
-            }else if(nav.legacy){send("tab "+QByteArray::number(next));top();}
+            }else if(nav.legacy||samePanel){send("tab "+QByteArray::number(next));top();}
         }
     }
     void dismiss(bool success=false){

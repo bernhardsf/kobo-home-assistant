@@ -1,5 +1,6 @@
 """Exercise the optional three-tab adapter with a synthetic shadow DOM and the real reader tools."""
 import os
+import json
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
@@ -20,7 +21,7 @@ with sync_playwright() as browser:
     page.goto("http://offline.test/other")
     assert page.evaluate('!window.externalApp && !ops.length')
     page.goto("http://offline.test/kobo-panel/home?reader=1&external_auth=1")
-    page.evaluate("""async ()=>{
+    mount="""async ()=>{
       window.commands=[];window.queries=[];
       window.mock={connected:true,
         connection:Object.assign(new EventTarget(),{
@@ -49,7 +50,8 @@ with sync_playwright() as browser:
       window.card=document.createElement('vinea-kobo');
       document.body.append(card);
       card.activate();
-    }""")
+    }"""
+    page.evaluate(mount)
     page.wait_for_function('ops.includes("NONCE:dashboard")')
     assert page.locator('nav').is_hidden()
     page.evaluate("""()=>{
@@ -228,5 +230,23 @@ with sync_playwright() as browser:
     page.evaluate("fire('kiosk-tab',0)")
     assert page.evaluate('card.tabs[0].getAttribute("aria-selected")==="true" && !commands.length')
     assert not errors,errors
+    # Reordering pins must not change their target section or wake identity.
+    another=chromium.new_page(offline=True)
+    another.set_default_timeout(3000)
+    another.route("**/*",lambda r:r.fulfill(status=200,content_type="text/html",body="<body></body>"))
+    panel="http://offline.test/panel?external_auth=1&reader=1"
+    cfg=dict(origin="http://offline.test",views=[panel,"http://offline.test/other",panel,panel],
+             sections=[3,0,1,2],private=False)
+    helper=build.setup().replace("PROFILE_CONFIG",json.dumps(cfg)).replace("CLARA_INITIAL_LANGUAGE","en")
+    another.add_init_script("window.ops=[];window.claraAppRequest=s=>ops.push(s);"+helper)
+    another.goto(panel)
+    another.evaluate(mount)
+    another.wait_for_function('ops.includes("NONCE:dashboard")')
+    another.evaluate("fire('check',{epoch:3,tab:1});fire('check',{epoch:4,tab:0});release({})")
+    another.wait_for_function('ops.includes("NONCE:online:4:0")')
+    assert another.evaluate("queries.length===1 && !card.shadowRoot.querySelectorAll('section')[2].hidden")
+    another.evaluate("fire('kiosk-tab',3);fire('check',{epoch:5,tab:3});release({})")
+    another.wait_for_function('ops.includes("NONCE:online:5:3")')
+    assert another.evaluate("!commands.length && !card.shadowRoot.querySelectorAll('section')[1].hidden")
     chromium.close()
 print("Three-tab compatibility, stale replies, battery, timers and slider passed on a simulated panel.")

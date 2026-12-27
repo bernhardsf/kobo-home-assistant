@@ -32,14 +32,14 @@
    if(panelReady)return true;
    const closeTools=readerTools();
    window.addEventListener("clara-kiosk-tab",e=>{
-     if(!kioskPage() || ![0,1,2].includes(e.detail))return;
+     if(!kioskPage() || ![0,1,2].includes(sectionFor(e.detail)))return;
      closeTools();
-     rememberTab(e.detail);
+     rememberTab(sectionFor(e.detail));
      restorePanel();
    });
    window.addEventListener("clara-kiosk-resume",e=>{
      if(!kioskPage())return;
-     rememberTab(e.detail);
+     rememberTab(sectionFor(e.detail));
      restorePanel();
    });
    window.addEventListener("pageshow",restorePanel);

@@ -182,6 +182,33 @@ input[type=range]{width:100%;accent-color:var(--ink);height:86px}
 #screen .edit-fields select{font-size:34px;padding:8px 16px}
 #screen .edit-fields .grid{grid-template-columns:1fr 1.1fr;gap:28px}
 #screen .edit-fields label{min-width:0}
+/* Match the monochrome Nickel launcher and its grouped preference rows. */
+#screen{--ink:#141414;--accent:#141414;--sub:#505050;--rule:#bababa;--soft:#eee;color:var(--ink)}
+#screen .bar{border:0;padding:0 60px;gap:41px;font-size:35px}
+.bar button{font-weight:400;gap:9px;padding:0;min-width:185px}
+#screen .bar button:first-of-type{min-width:60px;justify-content:center}
+#screen .bar .i{width:48px;height:48px}
+#screen .back{border:0}
+#screen .back svg{width:44px;height:44px}
+#screen .head{border-bottom:3px solid var(--ink);height:143px;margin-bottom:17px}
+#screen .first h2,.launch h2,.group-title{font-family:Georgia,serif;letter-spacing:0}
+.launch{text-align:center}
+.launch .hero{width:780px;height:318px;margin:15px auto 5px;filter:grayscale(1)}
+.launch h2{font-size:73px;line-height:95px}
+.launch-status{display:flex;align-items:center;justify-content:center;gap:17px;height:74px;font-size:35px}
+#screen .launch-status .i{width:40px;height:40px}
+.launch .btn{margin:27px 0 29px;font-size:39px;min-height:112px}
+.launch-row,.pref-row{display:flex;align-items:center;width:100%;height:128px;text-align:left;gap:24px;font-weight:400;font-size:41px;border-bottom:2px solid var(--rule);padding:0}
+.launch-row:last-child{border:0}
+#screen .launch-row .i:last-child,#screen .pref-row .i{width:38px;margin-left:auto}
+.pref-row{height:122px;font-size:40px}
+.pref-row small{margin-left:auto;font-size:35px}
+#screen .pref-row .i{margin:0}
+.group-title{font-size:52px;font-weight:bold;height:106px;margin-top:31px;display:flex;align-items:center;border-bottom:3px solid var(--ink)}
+.pref-row+.group-title{margin-top:28px}
+.prefs-head{justify-content:center;position:relative}
+#screen .prefs-head h2{margin:0}
+.prefs-head button{position:absolute;left:0;display:flex;width:auto;gap:10px;align-items:center;font-weight:400}
 </style>
 </head>
 <body>
@@ -347,10 +374,10 @@ const back=(title,act)=>`<header class="head"><button class="back" data-do="${ac
 const line=(ico,title,sub="",act="")=>`<${act?"button":"div"} class="line" ${act?'data-do="'+act+'"':""}>${icon(ico)}<span class="desc"><b>${esc(title)}</b>${sub?"<small>"+esc(sub)+"</small>":""}</span>${act?icon("next"):""}</${act?"button":"div"}>`;
 const info=(ico,k,v)=>`<div class="line">${icon(ico)}<b>${k}</b><div class="grow"></div><span class="end">${esc(v)}</span></div>`;
 const note=(txt,ico="info",cls="")=>`<div class="noteBox ${cls}" role="status">${icon(ico)}<span>${esc(txt)}</span></div>`;
-const footer='<div class="foot">Kobo Home Assistant · v2 preview</div>';
+const footer='<div class="foot">Kobo Home Assistant · v2.1.5</div>';
 const spacer='<div class="grow"></div>';
 const grid=(a,b)=>`<div class="grid">${a}${b}</div>`;
-const account="Living room display";
+const account="Kobo";
 const host=()=>s.server?new URL(s.server).host:"Not connected";
 const home=()=>s.server?"home":"welcome";
 const field=(label,id,value,limit=130)=>`<label class="field">${label}<input id="${id}" value="${esc(value)}" maxlength="${limit}" spellcheck="false" autocapitalize="none" autocomplete="off"></label>`;
@@ -368,22 +395,28 @@ function welcome(){
  ${grid(button("settings","Device settings","settings"),button("kobo","Kobo Home","book"))}
  </div>${footer}`;
 }
+const statusLabel=()=>s.mode==="Demo"?"Local demo":!s.wifi?"Wi-Fi offline":serverUp?"Server reachable":"Server unavailable";
 function connected(){
- const status=!s.wifi?"Wi-Fi offline":serverUp?"Connected":"Server unavailable";
- return `<div class="brand">${mark}<div><h2>Home Assistant</h2>
- <div class="signal ${reachable()?"":"off"}">${icon(reachable()?"success":s.wifi?"info":"offline")}${status}</div></div></div>
- <div class="details">${info("server","Server",host())}${info("user","Account",account)}${info("grid","Dashboard",naming())}</div>
- ${spacer}${!reachable()?note("Settings and the demo work offline.",s.wifi?"info":"offline"):""}
- <div class="stack">
+ const action=(id,ico,name)=>`<button class="launch-row" data-do="${id}">${icon(ico)}${name}${icon("next")}</button>`;
+ return `<div class="launch">${hero()}<h2>Home Assistant</h2>
+ <div class="launch-status">${icon(reachable()?"success":"info")}${statusLabel()}${s.mode==="Demo"?"":" · "+account}</div>
  ${primary("open",s.mode==="Demo"?"Open demo":"Open Home Assistant","arrow",!reachable()&&s.mode!=="Demo")}
- ${grid(button("settings","Settings","settings"),button("demo","Demo","demo"))}
- ${grid(button("kobo","Kobo Home","book"),button("power","Power off","power"))}
- </div>${footer}`;
+ ${action("settings","settings","Settings")}${action("demo","demo","Try the demo")}
+ ${action("kobo","book","Kobo Home")}${action("power","power","Power off")}</div>${spacer}${footer}`;
 }
 function settings(){
- const values=[s.server?host():"Set up a connection",s.mode+" · "+naming(),s.brightness+"% brightness · "+s.timeout,
- "Sleep after "+s.sleep,s.language+" · "+s.zone,s.boot?"Open automatically":"Show Home first","Version, diagnostics and reset"];
- return back("Settings","home")+'<div class="list">'+categories.map(([id,ico,title],i)=>line(ico,title,values[i],id)).join("")+"</div>";
+ const row=(act,name,value)=>`<button class="pref-row" data-do="${act}">${name}<small>${esc(value)}</small>${icon("next")}</button>`;
+ const tabs=s.mode==="Custom tabs"?s.tabs.length+(s.tabs.length===1?" tab":" tabs"):s.mode;
+ return `<header class="head prefs-head"><button class="back" data-do="${home()}">${icon("back")}Home</button><h2>Settings</h2></header>
+ <div class="group-title">Home Assistant</div>
+ ${row("connect","Connection",s.server?statusLabel():"Set up")}
+ ${row("dashboard","Dashboard & tabs",s.server?tabs:"Sign in first")}
+ ${row("startup","Startup",s.boot?"Auto-open":"Home")}
+ <div class="group-title">Device</div>
+ ${row("display","Display",s.brightness+"% brightness")}
+ ${row("sleep","Sleep & power",s.sleep)}
+ ${row("language","Language & time",s.language)}
+ ${row("system","System","v2.1.5")}`;
 }
 function serverValue(){
  const raw=s.url.trim();
@@ -564,7 +597,7 @@ function editLink(){
    field("Home Assistant URL or path","tab-path",edit.path,512)+
    `<div class="grid"><label class="field">Icon<span class="icon-field"><span id="tab-symbol">${tabIcon(edit)}</span><select id="tab-icon">${Object.entries(tabIcons).map(([key,name])=>`<option value="${key}" ${edit.icon===key?"selected":""}>${name}</option>`).join("")}</select></span></label>
     ${choice("Position","position",positions,edit.position)}</div></div>`+
-   (edit.section?choice("Panel section","tab-section",["Open URL","Section 1","Section 2","Section 3"],edit.section):"")+
+   choice("Panel section","tab-section",["Open URL","Section 1","Section 2","Section 3"],edit.section||0)+
    `<p class="fine">The first three tabs stay visible. The rest go in the ⋮ menu.</p>`+
    `<div role="alert" class="validation" id="link-error">${esc(error)}</div>`+spacer+
    `<div class="stack">${primary("keep-link",adding?"Add tab":"Save tab","check")}
@@ -668,7 +701,7 @@ function draw(){
  $("#server").setAttribute("aria-pressed",String(serverUp));
  $("#wifi").innerHTML=icon(s.wifi?"wifi":"offline")+(s.wifi?"Wi-Fi on":"Wi-Fi off");
  $("#wifi").setAttribute("aria-pressed",String(s.wifi));
- $(".bar").innerHTML=`<span class="time">10:42</span>${!s.wifi?'<span>Offline</span>':""}${icon(s.wifi?"wifi":"offline")}<button data-do="battery" aria-label="Battery and brightness">${icon("battery")} 78%</button>`;
+ $(".bar").innerHTML=`<span class="time">10:42</span>${["home","settings"].includes(screen)?'<button data-do="battery" aria-label="Brightness">'+icon("sun")+'</button>':""}${icon(s.wifi?"wifi":"offline")}<button data-do="battery" aria-label="Battery and brightness">${icon("battery")} 78%</button>`;
  $("#page").innerHTML=pageContent();
 }
 function goto(next){

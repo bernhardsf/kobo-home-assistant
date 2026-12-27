@@ -26,6 +26,9 @@ func sleepDelay(value string) int {
 // Only the Qt parent can write these messages. Keep the touch stream separate
 // from the page bridge and discard incomplete gestures across sleep.
 type control struct {
+	extras                                 []link
+	extraScript                            string
+	lastPin                                int
 	nav                                    navigation
 	pausedPower                            powerSample
 	resuming                               bool
@@ -101,17 +104,20 @@ func (r *control) command(s string, now time.Time) bool {
 		}
 		return true
 	}
-	if _, e := fmt.Sscanf(s, "resume %d %d", &epoch, &tab); e == nil && epoch >= r.epoch && tab >= 0 && tab < active.count() {
+	if _, e := fmt.Sscanf(s, "resume %d %d", &epoch, &tab); e == nil && epoch >= r.epoch && tab >= 0 && tab < r.routes().count() {
 		if !r.awake && r.pausedPower != (powerSample{}) {
 			r.pausedPower.compare(samplePower(), r.b.note)
 			r.pausedPower = powerSample{}
 		}
 		r.invalidate()
-		if active.Mode == "custom" && tab != r.tab {
+		if active.Mode == "custom" && r.routes().url(tab) != r.routes().url(r.tab) {
 			r.nav.retry()
 			r.dashboard = false
 		}
 		r.epoch, r.tab, r.awake = epoch, tab, true
+		if tab < active.count() {
+			r.extras = nil
+		}
 		if r.dashboard {
 			// Let the browser verify HA while we read the backlight and
 			// battery gauge and possibly save a point to the history file.
@@ -185,8 +191,8 @@ func (r *control) command(s string, now time.Time) bool {
 		r.emit("clara-tools", obj{"level": level, "seconds": r.c.timeout, "sleep": sleep})
 		return true
 	}
-	if _, e := fmt.Sscanf(s, "tab %d", &tab); e == nil && tab >= 0 && tab < active.count() {
-		if active.Mode == "custom" && r.tab != tab {
+	if _, e := fmt.Sscanf(s, "tab %d", &tab); e == nil && tab >= 0 && tab < r.routes().count() {
+		if active.Mode == "custom" && r.routes().url(tab) != r.routes().url(r.tab) {
 			r.invalidate()
 			r.dashboard = false
 			r.tab = tab
@@ -318,6 +324,16 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 					r.probe()
 				}
 			default:
+				if id, ok := strings.CutPrefix(message, "script "); ok {
+					r.extraScript = id
+					continue
+				}
+				if info, ok := strings.CutPrefix(message, "views "); ok {
+					if r.live && r.awake && r.dashboard {
+						r.receiveViews(info)
+					}
+					continue
+				}
 				if strings.HasPrefix(message, "sleep-set ") {
 					if r.live && r.awake && r.dashboard {
 						fmt.Println(message)
@@ -329,6 +345,9 @@ func serve(tmp string, b *bridge, done <-chan struct{}) string {
 				}
 				r.resuming = false
 				r.live = true
+				if r.tab < active.count() {
+					r.lastPin = r.tab
+				}
 			}
 			fmt.Println(message)
 		case now := <-tick.C:

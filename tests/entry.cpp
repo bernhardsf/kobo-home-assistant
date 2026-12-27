@@ -39,7 +39,7 @@ int main(int argc,char**argv){
     tap(home,250,1240);
     tap(home,102,162);
     for(int i=0;i<2;i++){
-        tap(home,401,936);
+        tap(home,401,684);
         wait(450);
         auto panel=window.findChild<QWidget*>("vineaV2");
         assert(Trial::Panel::current() && panel && panel->isVisible());

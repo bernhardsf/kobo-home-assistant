@@ -19,20 +19,25 @@ import (
 	"time"
 )
 
+const maxTabs = 64
+
 type link struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
+	Icon    string `json:"icon,omitempty"`
+	Section int    `json:"section,omitempty"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`
 }
 type settings struct {
-	Schema    int    `json:"schema"`
-	Origin    string `json:"origin"`
-	AllowHTTP bool   `json:"allow_http"`
-	Mode      string `json:"mode"`
-	Path      string `json:"path"`
-	Tabs      []link `json:"tabs"`
-	First     int    `json:"first"`
-	Key       string `json:"key"`
-	Warnings  *bool  `json:"warning,omitempty"`
+	IncludeViews bool   `json:"includeViews,omitempty"`
+	Schema       int    `json:"schema"`
+	Origin       string `json:"origin"`
+	AllowHTTP    bool   `json:"allow_http"`
+	Mode         string `json:"mode"`
+	Path         string `json:"path"`
+	Tabs         []link `json:"tabs"`
+	First        int    `json:"first"`
+	Key          string `json:"key"`
+	Warnings     *bool  `json:"warning,omitempty"`
 }
 type credential struct{ Origin, Client, Refresh string }
 
@@ -105,28 +110,43 @@ func (s settings) valid() bool {
 	case "standard", "private":
 		return true
 	case "custom":
-		if len(s.Tabs) > 10 {
+		if len(s.Tabs) > maxTabs {
 			return false
 		}
 		seen := map[string]bool{}
-		for _, item := range s.Tabs {
-			if strings.TrimSpace(item.Name) == "" || len([]rune(item.Name)) > 30 || !validView(item.Path) || seen[s.urlFor(item.Path)] {
+		for i, item := range s.Tabs {
+			switch item.Icon {
+			case "", "home", "floor-plan", "scenes", "car", "light", "energy", "climate", "grid", "sun", "moon", "link", "none":
+			default:
 				return false
 			}
-			seen[s.urlFor(item.Path)] = true
+			key := fmt.Sprintf("%d:%s", item.Section, s.url(i))
+			if strings.TrimSpace(item.Name) == "" || len([]rune(item.Name)) > 30 || !validView(item.Path) || item.Section < 0 || item.Section > 3 || seen[key] {
+				return false
+			}
+			seen[key] = true
 		}
 		return true
 	}
 	return false
 }
-func (s settings) urlFor(path string) string {
+func (s settings) section(tab int) int {
+	if s.private() {
+		return tab + 1
+	}
+	if s.Mode == "custom" && tab >= 0 && tab < len(s.Tabs) {
+		return s.Tabs[tab].Section
+	}
+	return 0
+}
+func (s settings) urlFor(path string, tab int) string {
 	u, err := url.Parse(s.Origin + path)
 	if err != nil {
 		return ""
 	}
 	q := u.Query()
 	q.Set("external_auth", "1")
-	if s.private() {
+	if s.section(tab) > 0 {
 		q.Set("reader", "1")
 	}
 	u.RawQuery = q.Encode()
@@ -137,16 +157,18 @@ func (s settings) url(tab int) string {
 		return ""
 	}
 	if s.Mode == "custom" {
-		return s.urlFor(s.Tabs[tab].Path)
+		return s.urlFor(s.Tabs[tab].Path, tab)
 	}
-	return s.urlFor(s.Path)
+	return s.urlFor(s.Path, tab)
 }
 func (s settings) script() string {
 	var views []string
+	var sections []int
 	for i := 0; i < s.count(); i++ {
 		views = append(views, s.url(i))
+		sections = append(sections, s.section(i))
 	}
-	data, _ := json.Marshal(obj{"origin": s.Origin, "views": views, "private": s.private(), "warning": s.Warnings == nil || *s.Warnings})
+	data, _ := json.Marshal(obj{"origin": s.Origin, "views": views, "sections": sections, "includeViews": s.Mode == "custom" && s.IncludeViews, "private": s.private(), "warning": s.Warnings == nil || *s.Warnings})
 	return string(data)
 }
 func readSmall(path string) ([]byte, error) {
@@ -155,8 +177,8 @@ func readSmall(path string) ([]byte, error) {
 		return nil, e
 	}
 	defer f.Close()
-	b, e := io.ReadAll(io.LimitReader(f, 32769))
-	if e != nil || len(b) > 32768 {
+	b, e := io.ReadAll(io.LimitReader(f, 65537))
+	if e != nil || len(b) > 65536 {
 		return nil, invalid
 	}
 	return b, nil
@@ -305,6 +327,7 @@ func (l login) commit(root string, c credential) error {
 	oldKey, _ := cfg["key"].(string)
 	if cfg["origin"] != l.origin {
 		delete(cfg, "reader")
+		delete(cfg, "includeViews")
 		delete(cfg, "reader_path")
 		cfg["mode"] = "standard"
 		cfg["path"] = "/"

@@ -65,7 +65,7 @@ inline void Panel::paintEvent(QPaintEvent *event){
             text({680,0,280,88},typing?"Hide keyboard":"Keyboard",29,true);
             return;
         }
-        if(!nav.legacy)nav.paint(p,surface->font(),state.tab,expanded);
+        if(!nav.legacy)nav.paint(p,surface->font(),state.tab,expanded,menuPage);
         return;
     }
     if(!state.frame && state.phase==Session::Connecting){

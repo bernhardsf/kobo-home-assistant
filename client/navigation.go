@@ -72,7 +72,7 @@ func (r *control) startPage(now time.Time) {
 	if !r.awake || !r.attached || n.document || n.attempts >= maxVisits || now.Before(n.next) {
 		return
 	}
-	target := active.url(r.tab)
+	target := r.routes().url(r.tab)
 	if target == "" {
 		return
 	}
@@ -87,6 +87,12 @@ func (r *control) startPage(now time.Time) {
 	case status := <-n.waiting:
 		n.stopCheck()
 		if status != "panel reachable" {
+			if r.tab >= active.count() && status == "panel HTTP error" {
+				r.tab = r.lastPin
+				n.retry()
+				fmt.Println("fallback", r.tab)
+				return
+			}
 			n.failures++
 			n.next = now.Add(1200 * time.Millisecond)
 			if n.failures >= 5 {
@@ -104,6 +110,7 @@ func (r *control) startPage(now time.Time) {
 		n.failures = 0
 		n.attempts++
 		r.b.note("panel reachable, opening dashboard")
+		r.prepareView(target)
 		r.b.send("Page.navigate", obj{"url": target})
 		// A hung/blank tab may never return a navigation error. Allow slow
 		// responses, then try the known URL again, never a chrome-error URL.

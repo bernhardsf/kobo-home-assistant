@@ -17,7 +17,7 @@ APP='.adds/kobrowser/'
 SLOT=APP+'v2/'
 NM='.adds/nm/'
 UPDATE='.kobo/Kobo.tgz'
-# Pin upgrades to the previous matched release.
+# Both original native baselines use this same launcher and opt-in.
 RELEASE=version()
 PATCH_FROM=list(json.loads((HERE/'versions.json').read_text()))[-2]
 
@@ -160,7 +160,9 @@ def install(drive,pkg,old,backup,action):
         # Both patch releases share the same menu and opt-in. Only replace
         # the runtime files and Qt package after verifying the installed pair.
         if action in ('patch','undo-patch'):
-            previous=release(old,PATCH_FROM)
+            prior=(old/'VERSION').read_text().strip()
+            require(prior in (PATCH_FROM,'2.1.3'),'Unsupported previous release')
+            previous=release(old,prior)
             if action=='patch':
                 h=previous
         current(drive,h)

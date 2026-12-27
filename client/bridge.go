@@ -93,8 +93,9 @@ type msg struct {
 			Type string `json:"type"`
 			URL  string `json:"url"`
 		} `json:"targetInfos"`
-		ErrorText string          `json:"errorText"`
-		Exception json.RawMessage `json:"exceptionDetails"`
+		Identifier string          `json:"identifier"`
+		ErrorText  string          `json:"errorText"`
+		Exception  json.RawMessage `json:"exceptionDetails"`
 	} `json:"result"`
 	Params struct {
 		FrameID string `json:"frameId"`
@@ -227,12 +228,15 @@ func (b *bridge) attach() error {
 	return nil
 }
 
+func (b *bridge) source(config string) string {
+	js := string(bytes.ReplaceAll(bytes.ReplaceAll([]byte(setup), []byte("CLARA_INITIAL_LANGUAGE"), []byte(savedLanguage(profile))), []byte("NONCE"), []byte(b.nonce)))
+	return strings.Replace(js, "PROFILE_CONFIG", config, 1)
+}
 func (b *bridge) init() error {
 	if e := b.attach(); e != nil {
 		return e
 	}
-	js := string(bytes.ReplaceAll(bytes.ReplaceAll([]byte(setup), []byte("CLARA_INITIAL_LANGUAGE"), []byte(savedLanguage(profile))), []byte("NONCE"), []byte(b.nonce)))
-	js = strings.Replace(js, "PROFILE_CONFIG", active.script(), 1)
+	js := b.source(active.script())
 	if _, e := b.call("Page.addScriptToEvaluateOnNewDocument", obj{"source": js}); e != nil {
 		return e
 	}
@@ -241,6 +245,10 @@ func (b *bridge) init() error {
 }
 func (b *bridge) event(m msg) {
 	if m.Session == b.session {
+		if m.Result.Identifier != "" {
+			b.updates <- "script " + m.Result.Identifier
+			return
+		}
 		if m.Result.ErrorText != "" {
 			switch m.Result.ErrorText {
 			case "net::ERR_INTERNET_DISCONNECTED", "net::ERR_ADDRESS_UNREACHABLE", "net::ERR_NETWORK_CHANGED", "net::ERR_CONNECTION_REFUSED", "net::ERR_TIMED_OUT", "net::ERR_ABORTED", "net::ERR_CONNECTION_TIMED_OUT":
@@ -286,8 +294,12 @@ func (b *bridge) event(m msg) {
 	if b.tools.context == m.Params.Context {
 		var n uint64
 		var tab int
-		if _, err := fmt.Sscanf(payload, b.nonce+":online:%d:%d", &n, &tab); err == nil && tab >= 0 && tab < active.count() && payload == fmt.Sprintf("%s:online:%d:%d", b.nonce, n, tab) {
+		if _, err := fmt.Sscanf(payload, b.nonce+":online:%d:%d", &n, &tab); err == nil && tab >= 0 && (tab < active.count() || active.Mode == "custom" && active.IncludeViews && tab < active.count()+maxTabs) && payload == fmt.Sprintf("%s:online:%d:%d", b.nonce, n, tab) {
 			b.updates <- fmt.Sprintf("online %d %d", n, tab)
+			return
+		}
+		if raw, ok := strings.CutPrefix(payload, b.nonce+":views:"); ok && active.Mode == "custom" && active.IncludeViews && len(raw) <= 65536 {
+			b.updates <- "views " + raw
 			return
 		}
 		if raw, ok := strings.CutPrefix(payload, b.nonce+":sleep:"); ok && sleepDelay(raw) >= 0 {

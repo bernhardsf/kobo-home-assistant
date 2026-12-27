@@ -27,5 +27,12 @@
   "light": "M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7Z",
   "close": "M5 5l14 14M5 19 19 5",
   "minus": "M5 12h14",
-  "plus": "M5 12h14M12 5v14"
+  "plus": "M5 12h14M12 5v14",
+  "floor-plan": "M3 3h18v18H3zM11 3v6m0 4v8M3 12h5m7 0h6",
+  "car": "M3 17v-6l3-7h12l3 7v6H3zM3 11h18M5 17v3m14-3v3M6 14h2m8 0h2",
+  "scenes": "M10 4c0 5-3 8-8 9 5 1 8 4 8 9 1-5 4-8 9-9-5-1-8-4-9-9ZM19 2v6m-3-3h6",
+  "energy": "M14 2 4 14h7l-1 8 10-12h-7z",
+  "climate": "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v9",
+  "upload": "M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6",
+  "download": "M12 3v13m-5-5 5 5 5-5M3 17v4h18v-4"
 }

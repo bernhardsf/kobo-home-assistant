@@ -32,9 +32,9 @@ func TestReaderProfile(t *testing.T) {
 	if s.valid() {
 		t.Fatal("empty navigation")
 	}
-	for i := 0; i < 11; i++ {
-		s.Tabs = append(s.Tabs, link{"View", fmt.Sprintf("/room/%d?layout=compact#lights", i)})
-		if s.valid() != (i < 10) {
+	for i := 0; i < 65; i++ {
+		s.Tabs = append(s.Tabs, link{Name: "View", Path: fmt.Sprintf("/room/%d?layout=compact#lights", i)})
+		if s.valid() != (i < 64) {
 			t.Fatal("capacity", i)
 		}
 	}
@@ -115,7 +115,7 @@ func TestEnrollment(t *testing.T) {
 	if saveJSON(path, obj{"schema": 7}) != nil || auth.commit(root, c) == nil {
 		t.Fatal("unsupported schema")
 	}
-	if saveJSON(path, obj{"schema": 1, "origin": "https://old.test", "reader": true, "reader_path": "/old", "tabs": []link{{"a", "/old"}}, "boot": true}) != nil || auth.commit(root, c) != nil {
+	if saveJSON(path, obj{"schema": 1, "origin": "https://old.test", "reader": true, "reader_path": "/old", "tabs": []link{{Name: "a", Path: "/old"}}, "boot": true}) != nil || auth.commit(root, c) != nil {
 		t.Fatal("switch")
 	}
 	raw, _ := os.ReadFile(path)

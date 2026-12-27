@@ -21,8 +21,7 @@
             from=page=="home"?"home":"settings";server=config.value("origin","https://homeassistant.local:8123");verified.clear();
         }
         if(next=="dashboard"){
-            draft=config.data;offset=0;
-            if(draft.value("mode")=="private"&&!draft.contains("reader_path"))draft["reader_path"]=draft.value("path");
+            draft=tabDraft(config.data);offset=0;previewMore=false;
         }
         page=next;pressed.clear();notice.clear();update();
     }
@@ -90,7 +89,7 @@
             if(address.isEmpty()){notice="Enter a server address without a path.";return;}
             server=address;verified.clear();
         }else if(field=="name"||field=="account"){
-            if(value.isEmpty()||value.size()>30){notice="Use 1 to 30 characters.";return;}
+            if(value.isEmpty()||value.size()>(field=="name"?24:30)){notice="Use a shorter, non-empty name.";return;}
             if(field=="account"){
                 if(!config.set("account",value)){notice="Could not save the label.";return;}
             }else link["name"]=value;
@@ -109,21 +108,25 @@
             if(first==index)first=0;else if(first>index)--first;
         }else{
             if(link.value("name").toString().isEmpty()||link.value("path").toString().isEmpty()){notice="Add a name and a URL.";return;}
-            for(int j=0;j<items.size();j++)if(j!=index&&items[j].toObject().value("path")==link.value("path")){notice="That view is already in the header.";return;}
-            if(index==items.size())items.append(link);else items.replace(index,link);
-            int next=index+(op=="later"?1:op=="earlier"?-1:0);
-            if(next!=index){
-                items.removeAt(index);items.insert(next,link);
-                if(first==index)first=next;else if(first==next)first=index;
-                index=next;
+            for(int j=0;j<items.size();++j)if(j!=index){
+                auto other=items[j].toObject();
+                if(!other.value("name").toString().compare(link.value("name").toString(),Qt::CaseInsensitive)){notice="Choose a unique name.";return;}
+                if(other.value("path")==link.value("path")&&other.value("section")==link.value("section")){notice="That view already has a tab.";return;}
             }
+            if(index<items.size())items.removeAt(index);
+            items.insert(position,link);
+            if(first==index)first=position;
+            else if(index<first&&position>=first)--first;
+            else if(index>first&&position<=first)++first;
         }
-        offset=qMax(0,qMin(index,int(items.size())-1)/4*4);
         draft["tabs"]=items;draft["first"]=first;page="dashboard";
     }
     void pick(int i){
         bool ok=true;
         if(field=="first")draft["first"]=i;
+        else if(field=="position")position=i;
+        else if(field=="icon")link["icon"]=tabIcons[i];
+        else if(field=="section"){if(i)link["section"]=i;else link.remove("section");}
         else if(field=="language")ok=config.write("language",languages[i]);
         else if(field=="refresh"||field=="zone")ok=config.set(field,choices()[i]);
         else ok=config.write(field,QString::number(delays[i]));
@@ -132,7 +135,7 @@
     void act(const QString &action,QPoint pt){
         QString op=action.section(':',0,0),arg=action.section(':',1);
         int i=arg.toInt(),pct=qBound(0,(pt.x()-75)*100/922,100);
-        if((page=="demo"||page=="preview")&&exampleAction(op,i,pct))return;
+        if((page=="demo"||page=="preview"||page=="dashboard")&&exampleAction(op,i,pct))return;
         if(op=="reader"){go("home");hide();return;}
         if(op=="open"){requestOpen();return;}
         if(op=="demo"){from="home";view=0;go("demo");return;}
@@ -145,7 +148,7 @@
             notice="Signing out…";
             utility({"revoke"},[this](QString result){
                 if(result!="revoked"){notice="Could not revoke the session. Reconnect and retry.";return;}
-                auto cfg=config.data;for(auto k:{"key","origin","account","path","tabs","first","reader","reader_path","mode","allow_http"})cfg.remove(k);
+                auto cfg=config.data;for(auto k:{"key","origin","account","path","tabs","first","includeViews","reader","reader_path","mode","allow_http"})cfg.remove(k);
                 cfg["boot"]=false;config.save(cfg);go("home");
             });return;
         }
@@ -167,39 +170,62 @@
         }
         if(op=="battery"){batteryReturn=page;go("battery");return;}
         if(op=="brightness"){if(!config.write("front-light-level",QString::number(qMax(1,pct))))notice="Could not save brightness.";return;}
+        if(op=="toggle"&&arg=="includeViews"){draft[arg]=!draft.value(arg).toBool();return;}
         if(op=="toggle"){if(!config.set(arg,!config.option(arg,arg!="boot")))notice="Could not save the setting.";return;}
         if(op=="choose"){
             previous=page;field=arg;
-            if(arg=="first")choice=draft.value("first").toInt();
+            if(arg=="position")choice=position;
+            else if(arg=="icon")choice=tabIcons.indexOf(link.value("icon").toString("link"));
+            else if(arg=="section")choice=link.value("section").toInt();
+            else if(arg=="first")choice=draft.value("first").toInt();
             else if(arg=="language")choice=languages.indexOf(config.pref(arg,"en"));
             else if(arg=="zone"||arg=="refresh")choice=choices().indexOf(config.value(arg,choices().first()));
             else choice=delays.indexOf(config.pref(arg,arg=="sleep-seconds"?"600":"30").toInt());
-            go("choose");return;
+            offset=choice/12*12;go("choose");return;
         }
         if(op=="pick"){pick(i);return;}
-        if(op=="mode"){
-            offset=0;
-            draft["mode"]=arg;draft["first"]=0;
-            if(arg=="private")draft["path"]=draft.value("reader_path");
-            if(arg=="standard"&&draft.value("path")==draft.value("reader_path"))draft["path"]="/";
+        if(op=="mode"){draft["mode"]=arg;return;}
+        if(op=="import"){
+            auto raw=preference(config.root+"tabs.json");
+            auto file=tabFile(QJsonDocument::fromJson(raw).object(),config.value("origin"));
+            if(file.isEmpty()){notice="Check tabs.json, its links and its size (64 KiB maximum).";return;}
+            for(auto key:{"first","tabs","includeViews"})draft[key]=file.value(key);
+            notice="Imported for review. Save dashboard to apply.";return;
+        }
+        if(op=="export"){
+            auto fields=draft;fields["version"]=1;
+            auto file=tabFile(fields,config.value("origin"));
+            auto raw=QJsonDocument(file).toJson(QJsonDocument::Compact);
+            notice=!file.isEmpty()&&raw.size()<=65536&&persist(config.root+"tabs-export.json",raw)?
+                "Saved tabs-export.json in the USB app folder.":"Cannot export. Check labels, links and storage.";
             return;
         }
-        if(op=="prev"){offset-=4;return;}
-        if(op=="next"){offset+=4;return;}
+        if(op=="prev"){offset-=12;return;}
+        if(op=="next"){offset+=12;return;}
         if(op=="edit"||op=="add"){
             auto items=draft.value("tabs").toArray();
-            index=op=="add"?int(items.size()):i;
+            previewMore=false;
+            position=index=op=="add"?int(items.size()):i;
             link=index<items.size()?items.at(index).toObject():QJsonObject{};go("link");return;
         }
-        if(op=="save-link"||op=="earlier"||op=="later"||op=="remove"){applyLink(op);return;}
-        if(op=="return-draft"){go("dashboard-draft");page="dashboard";return;}
+        if(op=="save-link"||op=="remove"){applyLink(op);return;}
+        if(op=="return-draft"){previewMore=false;page="dashboard";return;}
         if(op=="save"||op=="preview"){
             QString type=draft.value("mode").toString();
             if(type=="custom"&&draft.value("tabs").toArray().isEmpty()){notice="Add at least one tab.";return;}
+            if(type=="custom"){
+                auto fields=draft;fields["version"]=1;
+                auto file=tabFile(fields,config.value("origin"));
+                if(file.isEmpty()){notice="Check names (24 characters), icons and links.";return;}
+                draft["tabs"]=file.value("tabs");
+            }
             if(op=="preview"){
                 if(type=="demo"){from="return-draft";view=0;go("demo");}
                 else {previewTab=draft.value("first").toInt();previewMore=false;go("preview");}
-            }else if(config.save(draft))go("home");else notice="Could not save dashboard.";
+            }else{
+                if(type!="custom")draft["first"]=0;
+                if(config.save(draft))go("home");else notice="Could not save dashboard.";
+            }
             return;
         }
         if(QStringList{"path","account","name","url","address"}.contains(op)){

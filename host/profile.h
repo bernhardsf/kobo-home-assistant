@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <functional>
 #include "release.h"
+#include "welcome-art.h"
 #ifdef __linux__
 #include <dlfcn.h>
 #endif
@@ -18,8 +19,8 @@
 namespace Trial {
 inline QByteArray preference(const QString &path){
     QFile f(path);
-    if(!f.open(QIODevice::ReadOnly)||f.size()>32768)return {};
-    return f.read(32768).trimmed();
+    if(!f.open(QIODevice::ReadOnly)||f.size()>65536)return {};
+    return f.read(65536).trimmed();
 }
 inline bool persist(const QString &path,const QByteArray &value){
     QSaveFile f(path);
@@ -57,9 +58,11 @@ inline QString localPath(const QString &server,QString value){
     }
     if(u.path().contains(QRegularExpression("(^|/)\\.{1,2}(/|$)|[\\\\%]"))||
        u.path().contains(QRegularExpression("^/(auth|api|local|static)(/|$)")))return {};
-    for(auto pair:QUrlQuery(u).queryItems())
+    if(u.hasQuery()&&(u.query().isEmpty()||u.query().contains(';')))return {};
+    for(auto pair:QUrlQuery(u).queryItems(QUrl::FullyDecoded))
         if(QStringList{"external_auth","token","access_token","refresh_token","code","authsig","password"}.contains(pair.first.toLower()))return {};
-    return QString::fromLatin1(u.toEncoded(QUrl::RemoveScheme|QUrl::RemoveAuthority));
+    const auto path=u.toEncoded(QUrl::RemoveScheme|QUrl::RemoveAuthority);
+    return path.size()>512?QString():QString::fromLatin1(path);
 }
 struct Profile {
     QString root;
@@ -74,7 +77,8 @@ struct Profile {
     bool save(QJsonObject updates){
         if(!readable)return false;
         updates.insert("schema",1);
-        if(!persist(root+"profile.json",QJsonDocument(updates).toJson(QJsonDocument::Compact)))return false;
+        const auto raw=QJsonDocument(updates).toJson(QJsonDocument::Compact);
+        if(raw.size()>65536||!persist(root+"profile.json",raw))return false;
         data=updates;
         return true;
     }
@@ -96,11 +100,67 @@ struct Profile {
         return QRegularExpression("^[A-Za-z0-9_-]{32}$").match(key).hasMatch()&&QFileInfo(root+"session-"+key).size()>0;
     }
 };
+inline void drawGlyph(QPainter &p,QRect r,QString name,bool inverse=false){
+    static const auto img=[](){
+        auto i=QImage::fromData(symbols,sizeof(symbols),"PNG").convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QPainter brush(&i);
+        brush.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        brush.fillRect(i.rect(),Qt::black);
+        brush.end();
+        return i;
+    }();
+    static const auto light=[](){auto i=img.copy();i.invertPixels();return i;}();
+    int i=0;
+    for(auto key:iconKeys){
+        if(name==key){p.drawImage(r,inverse?light:img,QRect(i*48,0,48,48));return;}
+        ++i;
+    }
+}
+const QStringList tabIcons{"home","floor-plan","scenes","car","light","energy","climate","grid","sun","moon","link","none"};
+const QStringList iconTitles{"Home","Floor plan","Scenes","Car","Light","Energy","Climate","Grid","Sun","Moon","Link","No icon"};
+constexpr int maxPins=64;
+
+// Construct a new allowlisted document, never merge a USB object into a profile.
+inline QJsonObject tabFile(const QJsonObject &input,const QString &server){
+    auto items=input.value("tabs").toArray();
+    int first=input.value("first").toInt(input.contains("first")?-1:0);
+    if(input.value("version").toInt()!=1||items.size()>maxPins||first<0||first>=items.size()||
+       (input.contains("includeViews")&&!input.value("includeViews").isBool()))return {};
+    QJsonArray clean;
+    QStringList names,targets;
+    for(const auto &entry:items){
+        auto t=entry.toObject();
+        auto name=t.value("name").toString().trimmed();
+        auto path=localPath(server,t.value("path").toString());
+        auto icon=t.contains("icon")?t.value("icon").toString():QString("link");
+        int section=t.value("section").toInt(t.contains("section")?-1:0);
+        auto target=QString::number(section)+":"+path;
+        if(name.isEmpty()||name.size()>24||name.contains(QRegularExpression("[\\x00-\\x1f]"))||
+           names.contains(name,Qt::CaseInsensitive)||path.isEmpty()||targets.contains(target)||
+           !tabIcons.contains(icon)||section<0||section>3||(t.contains("section")&&!section))return {};
+        names<<name;targets<<target;
+        QJsonObject item{{"name",name},{"icon",icon},{"path",path}};
+        if(section)item["section"]=section;
+        clean.append(item);
+    }
+    return {{"version",1},{"tabs",clean},{"first",first},{"includeViews",input.value("includeViews").toBool()}};
+}
+inline QJsonObject tabDraft(QJsonObject profile){
+    if(profile.value("mode")=="private"){
+        const QStringList names{"Floor plan","Scenes","Tesla"};
+        QJsonArray list;
+        for(int i=0;i<3;++i)list.append(QJsonObject{{"name",names[i]},{"icon",tabIcons[i+1]},
+            {"path",profile.value("path")},{"section",i+1}});
+        if(profile.value("first").toInt()<0||profile.value("first").toInt()>2)profile["first"]=0;
+        profile["mode"]="custom";profile["tabs"]=list;profile["includeViews"]=true;
+    }
+    return profile;
+}
 struct Navigation {
     bool legacy=true;
-    QStringList labels;
-    int first=0;
-    bool resume=true;
+    QStringList labels,icons,panels;
+    int first=0,pins=0;
+    bool resume=true,includeViews=false;
     QString refresh="Changes";
     QString auth;
     std::function<void(bool)> done;
@@ -109,9 +169,14 @@ struct Navigation {
         const auto mode=cfg.value("mode").toString();
         n.legacy=mode=="private";
         if(mode=="custom"){
+            n.includeViews=cfg.value("includeViews").toBool();
             for(const auto &tab:cfg.value("tabs").toArray()){
-                if(n.labels.size()==10)break;
+                if(n.pins==maxPins)break;
                 n.labels<<tab.toObject().value("name").toString();
+                n.icons<<tab.toObject().value("icon").toString("link");
+                const auto t=tab.toObject();
+                n.panels<<(t.contains("section")?t.value("path").toString():QString());
+                ++n.pins;
             }
         }
         n.first=qBound(0,cfg.value("first").toInt(),n.count()-1);
@@ -120,34 +185,67 @@ struct Navigation {
         return n;
     }
     int count()const{return legacy?3:qMax(1,int(labels.size()));}
-    bool more()const{return labels.size()>3;}
-    int span()const{return (more()?660:750)/qBound(1,int(labels.size()),3);}
+    int visible()const{return qMin(3,pins?pins:int(labels.size()));}
+    bool more()const{return labels.size()>visible();}
+    int span()const{return (more()?660:750)/qMax(1,visible());}
     int hit(int x)const{
         if(legacy)return x/250;
         if(labels.isEmpty())return -1;
         if(more()&&x>=660)return 20;
-        return qMin(x/span(),count()-1);
+        return qMin(x/span(),visible()-1);
     }
-    QRect row(int index)const{return {295,90+(index-3)*106,455,106};}
-    void paint(QPainter &p,const QFont &original,int tab,bool expanded)const{
+    int pages()const{return qMax(1,(int(labels.size())-visible()+3)/4);}
+    int pageFor(int tab)const{return qBound(0,(tab-visible())/4,pages()-1);}
+    QRect row(int slot)const{return {210,90+slot*106,540,106};}
+    int pageRows(int page)const{return qBound(0,int(labels.size())-visible()-page*4,4);}
+    QRect pager(int side,int page)const{return row(pageRows(page)).adjusted(180*side,0,-180*(2-side),0);}
+    int menuHit(QPoint pt,int page)const{
+        for(int k=0;k<4;++k){
+            int i=visible()+page*4+k;
+            if(i<labels.size()&&row(k).contains(pt))return 100+i;
+        }
+        if(page>0&&pager(0,page).contains(pt))return 24;
+        if(page+1<pages()&&pager(2,page).contains(pt))return 25;
+        return 21;
+    }
+    void paint(QPainter &p,const QFont &original,int tab,bool expanded,int page=0)const{
         p.save();
-        const QColor ink("#122d38");
+        const QColor ink("#141414");
         QFont f=original;f.setPixelSize(29);f.setBold(true);
         p.setFont(f);p.fillRect(0,0,750,88,Qt::white);
-        auto label=[&](QRect rect,QString name,bool selected){
+        auto label=[&](QRect rect,QString name,bool selected,QString icon={}){
             p.fillRect(rect,selected?ink:QColor(Qt::white));
             p.setPen(selected?QColor(Qt::white):ink);
-            p.drawText(rect,Qt::AlignCenter,QFontMetrics(f).elidedText(name,Qt::ElideRight,rect.width()-22));
+            bool glyph=!icon.isEmpty()&&icon!="none";
+            auto fm=QFontMetrics(f);
+            auto t=fm.elidedText(name,Qt::ElideRight,rect.width()-(glyph?60:18));
+            if(glyph){
+                int left=rect.x()+(rect.width()-fm.horizontalAdvance(t)-42)/2;
+                drawGlyph(p,{left,rect.center().y()-16,32,32},icon,selected);
+                rect.adjust(42,0,0,0);
+            }
+            p.drawText(rect,Qt::AlignCenter,t);
         };
         if(labels.isEmpty())label({0,0,732,88},"Home Assistant",false);
-        for(int i=0;i<qMin(3,int(labels.size()));++i)
-            label({i*span(),0,span(),88},labels[i],tab==i);
+        for(int i=0;i<visible();++i)
+            label({i*span(),0,span(),88},labels[i],tab==i,icons.value(i));
         if(more()){
-            label({660,0,90,88},"",expanded||tab>=3);
+            label({660,0,90,88},"",expanded||tab>=visible());
             p.setBrush(p.pen().color());for(int y:{28,44,60})p.drawEllipse(QPoint(705,y),4,4);
             p.setBrush(Qt::NoBrush);
-            if(expanded)for(int i=3;i<labels.size();++i){
-                label(row(i),labels[i],tab==i);p.setPen(ink);p.drawRect(row(i).adjusted(0,0,-1,-1));
+            if(expanded){
+                for(int k=0;k<4;++k){
+                    int i=visible()+4*page+k;
+                    if(i>=labels.size())break;
+                    label(row(k),labels[i],tab==i,icons.value(i));
+                    p.setPen(ink);p.drawRect(row(k).adjusted(0,0,-1,-1));
+                }
+                if(pages()>1){
+                    label(pager(0,page),page?"Previous":"",false);
+                    label(pager(1,page),QString("%1 / %2").arg(page+1).arg(pages()),false);
+                    label(pager(2,page),page+1<pages()?"Next":"",false);
+                    p.drawRect(row(pageRows(page)).adjusted(0,0,-1,-1));
+                }
             }
         }
         p.restore();

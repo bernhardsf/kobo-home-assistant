@@ -6,18 +6,36 @@
     const QStringList rooms{"Living room","Kitchen","Bedroom","Bathroom"};
     const QStringList lamps{"Sofa","Bookshelf","Island","Dining table","Bedside","Wardrobe","Mirror","Shower"};
     const QStringList scenes{"Morning","Evening","Reading","Movie"};
+    int menuPage=0;
+    void draftHeader(int y,bool editing){
+        const auto nav=Navigation::from(draft);
+        const int x=161;
+        pen->save();pen->translate(x,y);
+        nav.paint(*pen,font(),editing?nav.first:previewTab,previewMore,menuPage);
+        pen->setPen(QPen(ink,2));pen->setBrush(Qt::NoBrush);
+        pen->drawRect(0,0,750,88);
+        for(int i=1;i<nav.visible();++i)pen->drawLine(i*nav.span(),0,i*nav.span(),88);
+        if(nav.more())pen->drawLine(660,0,660,88);
+        pen->restore();
+        if(previewMore){
+            hit({0,0,1072,1448},"preview-more");
+            for(int k=0;k<4;++k){
+                int i=nav.visible()+menuPage*4+k;
+                if(i<nav.count())hit(nav.row(k).translated(x,y),(editing?"edit:":"preview-tab:")+QString::number(i));
+            }
+            if(menuPage>0)hit(nav.pager(0,menuPage).translated(x,y),"menu-prev");
+            if(menuPage+1<nav.pages())hit(nav.pager(2,menuPage).translated(x,y),"menu-next");
+        }
+        for(int i=0;i<nav.visible();++i)
+            hit({x+i*nav.span(),y,nav.span(),88},(editing?"edit:":"preview-tab:")+QString::number(i));
+        if(nav.more())hit({x+660,y,90,88},"preview-more");
+    }
     void example(){
         if(page=="preview"){
             heading("Header preview","return-draft");
             auto nav=Navigation::from(draft);
-            if(nav.legacy)nav.labels=QStringList{"Floor plan","Scenes","Tesla"};
-            nav.legacy=false;
-            pen->save();pen->translate(60,275);nav.paint(*pen,font(),previewTab,previewMore);pen->restore();
-            for(int i=0;i<qMin(3,int(nav.labels.size()));i++)hit({60+i*nav.span(),275,nav.span(),90},"preview-tab:"+QString::number(i));
-            if(nav.more())hit({720,275,90,90},"preview-more");
-            if(previewMore){
-                for(int i=3;i<nav.count();i++)hit(nav.row(i).translated(60,275),"preview-tab:"+QString::number(i));
-            }else{
+            draftHeader(275,false);
+            if(!previewMore){
                 text({60,581,950,126},nav.labels.value(previewTab,"Home Assistant"),51,true,Qt::AlignCenter);
                 QString route=draft.value("path").toString();
                 if(draft.value("mode")=="custom")route=draft.value("tabs").toArray().at(previewTab).toObject().value("path").toString();
@@ -77,7 +95,12 @@
         else if(a=="scene"){
             const int values[][8]={{64,30,90,75,50,20,80,60},{35,50,25,60,20,0,0,0},{88,74,0,0,65,0,0,0},{8,12,0,0,0,0,0,0}};
             scene=i;for(int j=0;j<8;j++)lights[j]=values[i][j];
-        }else if(a=="preview-more")previewMore=!previewMore;
+        }else if(a=="menu-prev")--menuPage;
+        else if(a=="menu-next")++menuPage;
+        else if(a=="preview-more"){
+            previewMore=!previewMore;
+            menuPage=Navigation::from(draft).pageFor(page=="preview"?previewTab:draft.value("first").toInt());
+        }
         else if(a=="preview-tab"){previewMore=false;previewTab=i;}
         else return false;
         return true;
