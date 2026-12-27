@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a problem on a supported Kobo.
+body:
+  - type: markdown
+    attributes:
+      value: Keep credentials, serial numbers, home addresses, logs and personal screenshots private. See the security policy for vulnerabilities.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Reader and software
+      description: Include the model, firmware, app version, KOBrowser version and dashboard mode.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include how often it happens, what you expected and what you saw. For wake issues, include sleep duration and power source.
+    validations:
+      required: true

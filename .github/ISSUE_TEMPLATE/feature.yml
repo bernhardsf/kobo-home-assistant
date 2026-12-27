@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest an improvement to the Kobo experience.
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and what gets in the way. Leave out private device details.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: How should it work on an e-ink reader?
+      description: Consider touch targets, refresh frequency and battery use.

@@ -1,0 +1,32 @@
+name: Hardware compatibility
+description: Record a test or request support for a model.
+body:
+  - type: markdown
+    attributes:
+      value: Stop if the installer rejects your model or firmware. Keep serial numbers, logs and account details private.
+  - type: input
+    id: model
+    attributes:
+      label: Reader model and firmware version
+      placeholder: Clara Colour 0393, firmware 6.1.286258
+    validations:
+      required: true
+  - type: dropdown
+    id: test
+    attributes:
+      label: What did you try?
+      options:
+        - Support request only
+        - Compatibility check
+        - Fresh install
+        - Upgrade
+        - Removal or rollback
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Outcome
+      description: Include the computer OS, app version and any tests you completed. Report touch, sleep, wake and reconnect separately.
+    validations:
+      required: true

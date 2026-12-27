@@ -1,0 +1,47 @@
+name: Offline checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: client/go.mod
+          cache: false
+      - name: Check translations and the registered build version
+        run: |
+          python3 -B tests/translations.py
+          python3 -B -c "import build; print(build.version())"
+      - name: Test the client with a synthetic Home Assistant
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          test -x "$CHROME"
+          python3 -B - <<'PY'
+          import tempfile
+          from pathlib import Path
+          import build
+          with tempfile.TemporaryDirectory() as tmp:
+              build.client(Path(tmp))
+          PY
+      - name: Test dashboard navigation and recovery
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          python3 -m pip install "$(grep '^playwright==' requirements-dev.txt)"
+          python3 -B tests/web.py
+          python3 -B tests/standard.py
+          python3 -B design/test_preview.py
