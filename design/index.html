@@ -380,7 +380,7 @@ const back=(title,act)=>`<header class="head"><button class="back" data-do="${ac
 const line=(ico,title,sub="",act="")=>`<${act?"button":"div"} class="line" ${act?'data-do="'+act+'"':""}>${icon(ico)}<span class="desc"><b>${esc(title)}</b>${sub?"<small>"+esc(sub)+"</small>":""}</span>${act?icon("next"):""}</${act?"button":"div"}>`;
 const info=(ico,k,v)=>`<div class="line">${icon(ico)}<b>${k}</b><div class="grow"></div><span class="end">${esc(v)}</span></div>`;
 const note=(txt,ico="info",cls="")=>`<div class="noteBox ${cls}" role="status">${icon(ico)}<span>${esc(txt)}</span></div>`;
-const footer='<div class="foot">Kobo Home Assistant · v2.2.0</div>';
+const footer='<div class="foot">Kobo Home Assistant · v2.2.1</div>';
 const spacer='<div class="grow"></div>';
 const grid=(a,b)=>`<div class="grid">${a}${b}</div>`;
 const account="Kobo";
@@ -422,7 +422,7 @@ function settings(){
  ${row("display","Display",s.brightness+"% brightness")}
  ${row("sleep","Sleep & power",s.sleep)}
  ${row("language","Language & time",s.language)}
- ${row("system","System","v2.2.0")}`;
+ ${row("system","System","v2.2.1")}`;
 }
 function serverValue(){
  const raw=s.url.trim();
@@ -632,7 +632,7 @@ function powerSettings(){
  return `<section class="power-settings"><strong>Power mode</strong>
  <div class="picker">${["Performance","Balanced","Eco"].map(name=>`<button data-do="power-mode/${name}" aria-pressed="${s.powerMode===name}">${name}</button>`).join("")}</div>
  <div class="power-hint">${({Performance:"Live updates at full speed",Balanced:"Stays live · Fewer checks after 30 s",Eco:"Pauses after 5 min · Tap to reconnect"})[s.powerMode]}</div>
- ${toggle("boost","Performance while charging")}</section>`;
+ ${toggle("boost","Use Performance while charging")}</section>`;
 }
 function display(){
  return `<label class="field"><span class="row">Frontlight brightness <output id="percent">${s.brightness}%</output></span>

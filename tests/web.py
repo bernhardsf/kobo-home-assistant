@@ -164,7 +164,7 @@ with sync_playwright() as browser:
     position=sleep.bounding_box()
     page.evaluate("fire('battery',{At:1800000300,Percent:9,Charging:false})")
     assert page.locator('#clara-low-charge').is_hidden()
-    assert dialog.locator('#charge header span').inner_text()=='Charge your Kobo'
+    assert dialog.locator('#charge header > span').inner_text()=='Charge your Kobo'
     assert sleep.bounding_box()==position
     assert dialog.evaluate('d=>d.scrollHeight<=d.clientHeight'),dialog.bounding_box()
     dialog.locator('#done').tap()
@@ -174,7 +174,7 @@ with sync_playwright() as browser:
     assert page.locator('#clara-low-charge').is_hidden()
     sleep.tap()
     page.evaluate("fire('battery',{At:1800000600,Percent:56,Charging:false})")
-    assert dialog.locator('#charge header span').inner_text()=='Battery · 24 h'
+    assert dialog.locator('#charge header > span').inner_text()=='Battery · 24 h'
     assert sleep.bounding_box()==position
     dialog.locator('#timeout').tap()
     assert dialog.locator('#sleep-times').is_hidden() and dialog.locator('#times').is_visible()
@@ -270,5 +270,41 @@ with sync_playwright() as browser:
     another.evaluate("fire('kiosk-tab',3);fire('check',{epoch:5,tab:3});release({})")
     another.wait_for_function('ops.includes("NONCE:online:5:3")')
     assert another.evaluate("!commands.length && !card.shadowRoot.querySelectorAll('section')[1].hidden")
+    # Check symbols and translated copy on a reader-sized German dashboard.
+    german=chromium.new_page(viewport={'width':536,'height':679},device_scale_factor=2,has_touch=True,offline=True)
+    german.set_default_timeout(3000)
+    german.route("**/*",lambda route:route.fulfill(status=200,content_type="text/html",body="<body></body>"))
+    german.add_init_script("window.ops=[];window.claraAppRequest=s=>ops.push(s);"+setup.replace('let language="en"','let language="de"'))
+    german.goto("http://offline.test/kobo-panel/home?reader=1&external_auth=1")
+    german.evaluate(mount)
+    german.wait_for_function('ops.includes("NONCE:dashboard")')
+    german.evaluate("""()=>{
+      fire('tools',{level:18,seconds:15,sleep:600,power:{choice:'B1',active:'P',saved:true}});
+      fire('battery',{At:1800000000,Percent:82,Charging:true,Points:Array.from({length:288},(_,i)=>[1800000000-(288-i)*300,Math.round(i<240?88-i/13:70+(i-240)/4)])});
+    }""")
+    panel=german.locator('#clara-reader-tools')
+    assert panel.locator('#boost').inner_text()=='Beim Laden Profil „Leistung“ nutzen'
+    assert panel.locator('#boost svg path').is_visible() and panel.locator('#percent svg').is_visible()
+    assert panel.locator('#language-label span').inner_text()=='Deutsch'
+    arrow=panel.locator('#language-label svg')
+    assert arrow.is_visible() and arrow.evaluate("el=>getComputedStyle(el).transform")=="none"
+    assert panel.evaluate("d=>d.scrollHeight<=d.clientHeight && d.scrollWidth<=d.clientWidth")
+    if os.environ.get("KOBO_V2_PREVIEW"):
+        panel.screenshot(path=os.environ["KOBO_V2_PREVIEW"]+".de.png",scale="css")
+    panel.locator('#boost svg').tap()
+    assert german.evaluate("ops.at(-1)==='NONCE:power:B0'")
+    german.evaluate("fire('power',{choice:'B0',active:'B',seconds:15,saved:true})")
+    assert panel.locator('#boost svg').is_visible() and panel.locator('#boost path').is_hidden()
+    arrow.tap()
+    assert panel.locator('#languages').is_visible() and arrow.evaluate("el=>getComputedStyle(el).transform")!="none"
+    assert panel.locator('#languages [aria-pressed=true]').inner_text()=='Deutsch'
+    assert panel.evaluate("d=>d.scrollHeight<=d.clientHeight")
+    arrow.tap()
+    assert panel.locator('#languages').is_hidden()
+    arrow.tap()
+    panel.locator('#languages button[value=en]').tap()
+    assert german.evaluate("ops.at(-1)==='NONCE:language:en'")
+    german.evaluate("fire('language',1)")
+    assert panel.is_hidden() and german.evaluate("ops.at(-1)==='NONCE:refresh' && sessionStorage.getItem('vinea.kobo.language')==='en'")
     chromium.close()
 print("Three-tab compatibility, stale replies, battery, timers and slider passed on a simulated panel.")
