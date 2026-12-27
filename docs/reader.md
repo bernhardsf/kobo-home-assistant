@@ -66,7 +66,7 @@ python3 -B uninstall.py --apply
 
 The script saves settings, exported tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
 
-**Tested on simulated storage only.** If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
+**Verified on a Clara Colour 0393 with firmware 6.1.286258.** Removing v2.2.6 restored the stock home screen. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
 
 ## 🛟 Recovery
 

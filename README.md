@@ -62,7 +62,7 @@ Copy the [Kobo style guide](.github/instructions/kobo-dashboard.instructions.md)
 | Kobo Clara Colour **0393** | Firmware **6.1.286258**. Other models and firmware are blocked by the installer. |
 | Reader software | NickelMenu for Qt 6 and KOBrowser **0.1.0** |
 | Installer | Python 3.10+. Physical USB on macOS, simulated storage on Linux. |
-| Recovery | Upgrades tested on the reader. Clean reinstall and rollback tested on simulated storage. |
+| Recovery | Upgrades and v2.2.6 removal tested on the reader. Fresh installation passed USB read-back. Rollback tested on simulated storage. |
 
 Check [installation and removal](docs/reader.md) before changing your reader. Use the [security policy](.github/SECURITY.md) for private reports. Include the model, firmware and app version in other reports. Keep logs and personal dashboards private.
 
