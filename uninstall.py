@@ -93,12 +93,19 @@ def inspect(drive, package):
     return finish, slot
 
 
-def uninstall(drive, package, destination=None):
+def uninstall(drive, package, destination=None, *, forget=False):
     """No destination means read-only. Use a private off-reader backup on apply."""
     finish, folder = inspect(drive, package)
     if folder is None:
         return None
     files = inventory(folder)
+    changes = {MENU: finish}
+    if folder != drive / PARKED:
+        if forget:
+            n.saved_preferences(drive)  # Never remove an unrecognized file.
+            changes[n.PREFERENCES] = None
+        else:
+            changes[n.PREFERENCES] = n.snapshot(drive)
     if destination is None:
         return len(files)
     n.require(not destination.resolve().is_relative_to(drive.resolve()), 'Back up off the reader')
@@ -112,7 +119,7 @@ def uninstall(drive, package, destination=None):
               'Reader contents changed. Retry.')
     parked = drive / PARKED
     if folder != parked:
-        n.publish(drive, {MENU: finish}, destination / 'launcher')
+        n.publish(drive, changes, destination / 'launcher')
         folder.rename(parked)
     # If removal is interrupted the menu refuses to run until a retry finishes.
     shutil.rmtree(parked)
@@ -123,15 +130,21 @@ def uninstall(drive, package, destination=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true', help='Back up and remove the app')
+    parser.add_argument('--forget-settings', action='store_true',
+                        help='Remove the USB preference snapshot instead of saving one')
     parser.add_argument('--release', type=Path, default=n.DEFAULT / ('v' + n.RELEASE) / 'release',
                         help='Original build/vX.Y.Z/release folder from the installed ZIP')
     args = parser.parse_args()
     os.umask(0o077)
     n.require(n.DRIVE.is_mount() and not n.DRIVE.is_symlink(), 'Kobo is not mounted')
-    count = uninstall(n.DRIVE, args.release)
+    n.require(hasattr(n, 'snapshot'), 'Update native.py and uninstall.py together.')
+    count = uninstall(n.DRIVE, args.release, forget=args.forget_settings)
     if count is not None:
         print('Removes the v2 app, profile, local sessions and logs. Sign out online first.')
         print('Keeps books, NickelMenu, KOBrowser, legacy logins and active sleep pictures.')
+        if not (n.DRIVE / PARKED).exists():
+            print('Removes the USB preference snapshot.' if args.forget_settings else
+                  'Saves reader preferences for the next fresh install on this Kobo.')
         print(f'Private backup of {count} settings, tab and inactive picture files.')
         if not args.apply:
             print('Preview only. Run again with --apply to proceed.')
@@ -142,7 +155,10 @@ def main():
         parent.mkdir(mode=0o700, exist_ok=True)
         backup = Path(tempfile.mkdtemp(prefix='uninstall-', dir=parent)) / 'backup'
         print('Backup location:', backup, flush=True)
-        uninstall(n.DRIVE, args.release, backup)
+        uninstall(n.DRIVE, args.release, backup, forget=args.forget_settings)
+        portable = backup / 'launcher' / Path(n.PREFERENCES).name
+        if portable.exists():
+            print('Computer copy of reader preferences:', portable)
     print('Eject and restart. Tap NickelMenu → Finish uninstall, then restart again.')
 
 

@@ -33,11 +33,11 @@ def reject(cmd):
     except (ValueError,OSError):return
     raise AssertionError('unexpected install')
 
-def interrupt(drive,cmd):
+def interrupt(drive,cmd,target=n.UPDATE):
     original=Path.rename
     cut=[]
     def fail(p,dest):
-        if dest==drive/n.UPDATE:
+        if dest==drive/target:
             cut.append(True)
             raise OSError('simulated copy error')
         return original(p,dest)
@@ -71,7 +71,8 @@ def patch_roundtrip(base,new,prior):
     (drive/n.UPDATE).unlink()
     (slot/'sleep-images').mkdir()
     (slot/'sleep-images/preserved.jpg').write_text('fixture')
-    (slot/'profile.json').write_text('fixture')
+    profile=json.dumps({'schema':1,'key':'private','resume':False})
+    (slot/'profile.json').write_text(profile)
     (slot/'session.log').write_text('wake sample')
     (slot/'settings/sleep-seconds').write_text('600')
     def stage(action,name):
@@ -81,14 +82,18 @@ def patch_roundtrip(base,new,prior):
     n.current(drive,n.release(prior,(prior/'VERSION').read_text().strip()))
     assert n.digest(drive/n.UPDATE)==n.digest(prior/'Kobo.tgz')
     (drive/n.UPDATE).unlink()
+    assert n.saved_preferences(drive)=={'sleep-seconds':'600','resume':False}
+    (slot/'settings/sleep-seconds').write_text('1800')
     interrupt(drive,lambda:stage('patch','cut'))
+    assert n.saved_preferences(drive)['sleep-seconds']=='600'
     n.current(drive,n.release(prior,(prior/'VERSION').read_text().strip()))
     stage('patch','update')
     n.current(drive,n.release(new))
     assert n.digest(drive/n.UPDATE)==n.digest(new/'Kobo.tgz')
-    assert (slot/'profile.json').read_text()=='fixture'
+    assert (slot/'profile.json').read_text()==profile
     assert (slot/'session.log').read_text()=='wake sample'
-    assert (slot/'settings/sleep-seconds').read_text()=='600'
+    assert (slot/'settings/sleep-seconds').read_text()=='1800'
+    assert n.saved_preferences(drive)['sleep-seconds']=='1800'
     assert (slot/'sleep-images/preserved.jpg').read_text()=='fixture'
     assert (drive/'.kobo/screensaver/picture.png').read_text()=='untouched'
 
@@ -103,12 +108,14 @@ def removal(base, package, _sync):
     (slot/'sleep-images/art.jpg').write_bytes(b'art')
     (slot/'tabs-export.json').write_text('[]')
     (slot/'settings/language').write_text('de')
-    for name in ('session-' + 'a'*32, 'profile.json', 'session.1.log', 'entry.log'):
+    (slot/'profile.json').write_text(json.dumps({'schema':1,'origin':'private','key':'private'}))
+    for name in ('session-' + 'a'*32, 'session.1.log', 'entry.log'):
         (slot/name).write_bytes(b'private')
     extra = drive/n.NM/'other'
     extra.write_bytes(b'other')
     original = menu.read_bytes()
     assert u.uninstall(drive, package) == 3 and menu.read_bytes() == original
+    assert not (drive/n.PREFERENCES).exists()
     reject(lambda: u.uninstall(drive, package, drive/'backup'))
     (slot/'foreign').touch()
     reject(lambda: u.uninstall(drive, package, base/'unknown'))
@@ -160,11 +167,75 @@ def removal(base, package, _sync):
     assert (drive/'.kobo/screensaver/picture.png').read_text() == 'untouched'
     n.install(drive, package, None, base/'reinstall', 'fresh')
     assert not (slot/'profile.json').exists() and menu.read_bytes() == original
+    assert (slot/'settings/language').read_text().strip() == 'de'
     assert finish() and menu.read_bytes() == original
     (drive/n.UPDATE).unlink()
     n.install(drive, package, None, base/'disable', 'disable')
-    assert u.uninstall(drive, package, base/'disabled') == 0
+    assert u.uninstall(drive, package, base/'disabled', forget=True) == 1
+    assert not (drive/n.PREFERENCES).exists()
     assert finish() == 0 and not menu.exists()
+
+
+@patch('uninstall.os.sync')
+def preferences(base, package, _sync):
+    drive = fixture(base)
+    slot, saved = drive/n.SLOT, drive/n.PREFERENCES
+    def run(action, name, **kwargs):
+        n.install(drive, package, None, base/name, action, **kwargs)
+    run('fresh', 'new')
+    (drive/n.UPDATE).unlink()
+    display = {'front-light-level':'30', 'power-mode':'B1', 'language':'en',
+               'front-light-seconds':'30', 'sleep-seconds':'3600'}
+    options = {'zone':'Europe/Berlin', 'refresh':'Every page', 'resume':False,
+               'warning':True, 'boot':False}
+    for key, value in display.items():
+        (slot/'settings'/key).write_text(value+'\n')
+    (slot/'settings/battery-24h.json').write_text('private')
+    (slot/'profile.json').write_text(json.dumps(dict(options, schema=1, origin='private',
+        key='private', account='private', tabs=['private'], allow_http=True)))
+    (slot/'legacy-origin').write_text('private')
+    run('save-settings', 'standalone')
+    assert n.saved_preferences(drive) == display | options
+    assert b'private' not in saved.read_bytes() and not (drive/n.UPDATE).exists()
+    (slot/'settings/language').write_text('de')
+    original = saved.read_bytes()
+    assert (base/'standalone'/saved.name).read_bytes() == original
+    interrupt(drive, lambda: u.uninstall(drive, package, base/'cut'), n.PREFERENCES)
+    assert saved.read_bytes() == original and (slot/'profile.json').is_file()
+    assert (drive/u.MENU).read_bytes() == (package/'launch/native-menu').read_bytes()
+    u.uninstall(drive, package, base/'removed')
+    assert n.saved_preferences(drive)['language'] == 'de'
+    assert (base/'removed/launcher'/saved.name).read_bytes() == saved.read_bytes()
+    (drive/u.MENU).unlink()  # Finished cleanup is exercised in removal().
+    interrupt(drive, lambda: run('fresh', 'reinstall-cut'))
+    assert not slot.exists() and n.saved_preferences(drive)['language'] == 'de'
+    run('fresh', 'again')
+    assert json.loads((slot/'profile.json').read_bytes()) == dict(options, schema=1)
+    assert {p.name:p.read_text().strip() for p in (slot/'settings').iterdir()} == dict(display,language='de')
+    assert not (slot/'legacy-origin').exists()
+    (drive/n.UPDATE).unlink()
+    (slot/'settings/language').write_text('ja')
+    reject(lambda: run('fresh', 'overwrite'))
+    assert (slot/'settings/language').read_text() == 'ja'
+
+    clean = fixture(base/'clean')
+    target = clean/n.PREFERENCES
+    target.symlink_to(saved)
+    def reset():
+        n.install(clean, package, None, base/'invalid','fresh')
+    reject(reset)
+    target.unlink()
+    for bad in ({'../file':'1'}, {'origin':'private'}, {'warning':1}, {'power-mode':'B2'},
+                {'language':[]}, {'front-light-level':'101'}, {'sleep-seconds':'-1'}):
+        target.write_text(json.dumps({'format':'kobo-home-settings-v1','preferences':bad}))
+        reject(reset)
+        assert not (clean/n.SLOT).exists()
+    for bad in ('x'*4097, '{}', '{"truncated"'):
+        target.write_text(bad)
+        reject(reset)
+    n.install(clean, package, None, base/'skip', 'fresh', clean=True)
+    assert not any((clean/n.SLOT/'settings').iterdir())
+    assert not (clean/n.SLOT/'profile.json').exists()
 
 
 if __name__=='__main__':
@@ -202,4 +273,5 @@ if __name__=='__main__':
             patch_roundtrip(base/prior_version,dest,prior)
         fresh(base/'new',dest)
         removal(base/'remove',dest)
-    print('Synthetic USB fresh, interrupted install, patch, rollback, disable, uninstall and reinstall passed.')
+        preferences(base/'snapshot',dest)
+    print('Synthetic USB fresh, interrupted install, patch, rollback, disable, uninstall, settings restore and reinstall passed.')

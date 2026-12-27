@@ -17,6 +17,7 @@ APP='.adds/kobrowser/'
 SLOT=APP+'v2/'
 NM='.adds/nm/'
 UPDATE='.kobo/Kobo.tgz'
+PREFERENCES=APP+'kobo-home-settings.json'
 # These native baselines use this same launcher and opt-in.
 RELEASE=version()
 PATCH_FROM=list(json.loads((HERE/'versions.json').read_text()))[-2]
@@ -96,11 +97,96 @@ def changes(drive,package):
     return {**{SLOT+k:(package/k).read_bytes() for k in FILES},
             SLOT+'queued.sha256':(h['Kobo.tgz']+'\n').encode(),UPDATE:(package/'Kobo.tgz').read_bytes()}
 
+# Keep a portable, non-login snapshot outside the replaceable v2 directory.
+# The USB installer can run from an unpacked release without the source tree.
+LIGHT_DELAYS = {'15', '30', '60', '120', '300', '600'}
+SETTING_VALUES = {
+    'language': {'en', 'de', 'es', 'fr', 'it', 'ja'},
+    'power-mode': {mode + boost for mode in 'PBE' for boost in '01'},
+    'front-light-level': {str(i) for i in range(1, 101)},
+    'front-light-seconds': LIGHT_DELAYS | {'auto'},
+    'sleep-seconds': LIGHT_DELAYS | {'0', '1800', '3600', '10800', '21600', '43200', '86400'},
+}
+PROFILE_VALUES = {
+    'zone': {'Local time', 'America/Los_Angeles', 'Europe/Berlin', 'Asia/Tokyo'},
+    'refresh': {'Changes', 'Every page'},
+    'resume': {True, False},
+    'warning': {True, False},
+    'boot': {True, False},
+}
+
+
+def read_preference(path, limit):
+    require(not path.is_symlink(), 'Unexpected settings link')
+    if not path.exists():
+        return None
+    require(path.is_file() and path.stat().st_size <= limit, 'Invalid settings file size')
+    return path.read_bytes()
+
+
+def validate_preferences(values):
+    allowed = SETTING_VALUES | PROFILE_VALUES
+    require(isinstance(values, dict), 'Expected a settings object')
+    for key, value in values.items():
+        require(key in allowed and type(value) in (str, bool) and value in allowed[key],
+                'Invalid or unsupported reader preference')
+    return values
+
+
+def saved_preferences(drive):
+    raw = read_preference(drive / PREFERENCES, 4096)
+    if raw is None:
+        return None
+    try:
+        doc = json.loads(raw)
+        require(isinstance(doc, dict) and set(doc) == {'format', 'preferences'}
+                and doc['format'] == 'kobo-home-settings-v1', 'Unknown preference format')
+        return validate_preferences(doc['preferences'])
+    except (ValueError, RecursionError) as exc:
+        raise ValueError('Invalid kobo-home-settings.json. Move it aside and retry.') from exc
+
+
+def snapshot(drive):
+    # Refuse to replace an unknown or newer format. Never copy the raw profile.
+    saved_preferences(drive)
+    slot = drive / SLOT
+    values = {}
+    for key in SETTING_VALUES:
+        raw = read_preference(slot / 'settings' / key, 64)
+        if raw is not None:
+            values[key] = raw.decode('ascii').strip()
+    raw = read_preference(slot / 'profile.json', 65536)
+    if raw is not None:
+        try:
+            profile = json.loads(raw)
+        except (ValueError, RecursionError) as exc:
+            raise ValueError('Cannot read profile. Check it before saving preferences.') from exc
+        require(isinstance(profile, dict) and profile.get('schema') == 1, 'Unknown profile format')
+        values.update({k: profile[k] for k in PROFILE_VALUES if k in profile})
+    doc = {'format': 'kobo-home-settings-v1', 'preferences': validate_preferences(values)}
+    return (json.dumps(doc, sort_keys=True, indent=2) + '\n').encode()
+
+
+def restore_files(drive):
+    values = saved_preferences(drive) or {}
+    files = {SLOT + 'settings/' + k: (v + '\n').encode()
+             for k, v in values.items() if k in SETTING_VALUES}
+    profile = {k: v for k, v in values.items() if k in PROFILE_VALUES}
+    if profile:
+        files[SLOT + 'profile.json'] = (json.dumps(dict(schema=1, **profile)) + '\n').encode()
+    return files
+
+
 def publish(drive,files,backup):
-    # Only program, menu and opt-in files. Never collect a profile or a session.
+    # Never collect an existing profile or session in the installer backup.
     require(not backup.resolve().is_relative_to(drive.resolve()),'Use a private Mac backup')
     require(not backup.exists(),'Use a fresh backup directory')
     backup.mkdir(mode=0o700,parents=True)
+    if files.get(PREFERENCES) is not None:
+        # The on-reader copy will disappear during a factory reset.
+        portable = backup / Path(PREFERENCES).name
+        portable.write_bytes(files[PREFERENCES])
+        require(portable.read_bytes() == files[PREFERENCES], 'Preference backup failed')
     before={}
     for k in files:
         p=drive/k
@@ -141,10 +227,15 @@ def publish(drive,files,backup):
                 else:p.unlink(missing_ok=True)
             raise
 
-def install(drive,pkg,old,backup,action):
+def install(drive,pkg,old,backup,action,*,clean=False):
     preflight(drive)
     h=release(pkg)
     slot=drive/SLOT
+    require(not clean or action=='fresh','--clean is only valid for fresh')
+    if action=='save-settings':
+        current(drive,h)
+        publish(drive,{PREFERENCES:snapshot(drive)},backup)
+        return
     require(action in ('fresh','disable','enable','patch','undo-patch'),'Unknown action')
     nativeMenu=(pkg/'launch/native-menu').read_bytes()
     show=(pkg/'launch/show-home.sh').read_bytes()
@@ -170,7 +261,7 @@ def install(drive,pkg,old,backup,action):
                 and (slot/'show-home.sh').read_bytes()==show,'Unknown native launcher')
         if action in ('patch','undo-patch'):
             target=pkg if action=='patch' else old
-            publish(drive,changes(drive,target),backup)
+            publish(drive,{PREFERENCES:snapshot(drive),**changes(drive,target)},backup)
             return
         files={SLOT+'enabled':None,NM+'kobo-home':None}
         publish(drive,files,backup)
@@ -178,6 +269,8 @@ def install(drive,pkg,old,backup,action):
     require(not (drive/NM/'kobo-home').exists() and not slot.exists() and
             not (drive/NM/'vinea-tabs').exists(),'Existing installation. Refusing to overwrite it.')
     files.update({SLOT+'show-home.sh':show, NM+'kobo-home':nativeMenu,SLOT+'enabled':NATIVE})
+    if not clean:
+        files.update(restore_files(drive))
     files.update(changes(drive,pkg))
     (slot/'settings').mkdir(parents=True)
     try:
@@ -191,9 +284,12 @@ if __name__=='__main__':
     import datetime
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['fresh','disable','enable','check','freeze','patch','undo-patch'],default='check',nargs='?')
+    parser.add_argument('action',choices=['fresh','save-settings','disable','enable','check','freeze','patch','undo-patch'],default='check',nargs='?')
     parser.add_argument('--previous',type=Path,help='Archived previous release folder for patch or undo-patch')
+    parser.add_argument('--clean',action='store_true',help='Start fresh without importing saved preferences')
     args=parser.parse_args()
+    if args.clean and args.action!='fresh':
+        parser.error('--clean requires fresh')
     base=DEFAULT/('v'+RELEASE)
     try:
         if args.action=='freeze':
@@ -208,8 +304,16 @@ if __name__=='__main__':
         else:
             backup=base/('usb-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
             prior=args.previous or DEFAULT/('v'+PATCH_FROM)/'release'
-            install(DRIVE,base/'release',prior,backup,args.action)
+            install(DRIVE,base/'release',prior,backup,args.action,clean=args.clean)
             os.sync()
+            if args.action in ('save-settings','patch','undo-patch'):
+                print('Saved reader preferences to',DRIVE/PREFERENCES)
+                print('Computer copy:',backup/Path(PREFERENCES).name)
+            if args.action=='fresh' and not args.clean and (DRIVE/PREFERENCES).exists():
+                print('Imported reader preferences. Sign in separately.')
+            if args.action=='save-settings':
+                print('USB read-back passed. Eject the reader.')
+                raise SystemExit(0)
             print('USB read-back passed. Eject, unplug and restart. Backup:',backup)
     except (OSError,ValueError,tarfile.TarError) as error:
         raise SystemExit(str(error))

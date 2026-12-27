@@ -24,6 +24,7 @@ client/setup.js
 .kobo/
 .storage/
 profile.json
+kobo-home-settings.json
 session-*
 .clara-grant
 ha-profile/
