@@ -20,11 +20,20 @@ static void tap(QWidget *panel,int x,int y){
 static void compareHeader(const QImage &screen,int tab){
     QImage reference(WIDTH,BAR,QImage::Format_Grayscale8);
     bar_language=0;
-    title({reference.bits(),int(reference.bytesPerLine()),1},tab,{56,0},1);
+    title({reference.bits(),int(reference.bytesPerLine()),1},tab,{56,0},1,false);
     // Only the status area changes. Preserve every tab and exit pixel.
     for(int y=0;y<BAR;++y)for(int x=0;x<WIDTH;++x)
         if(x<TABS || x>=WIDTH-EXIT_SIZE)assert(screen.pixel(x,y)==reference.pixel(x,y));
     assert(screen.pixelColor(TABS+5,38).lightness()<128);
+    // Both icons retain their original pixels. Only their centers move.
+    for(int y=16;y<72;++y){
+        for(int x=-17;x<=17;++x)
+            assert(screen.pixel(TABS+60+x,y)==reference.pixel(TABS+WIFI/2+x,y));
+        for(int x=0;x<50;++x)
+            assert(screen.pixel(TABS+85+x,y)==reference.pixel(METER_X+12+x,y));
+        for(int x=WIDTH-EXIT_SIZE-72;x<WIDTH-EXIT_SIZE;++x)
+            assert(screen.pixel(x,y)==reference.pixel(x,y));
+    }
     const auto preview=qEnvironmentVariable("KOBO_HEADER_PREVIEW");
     if(!preview.isEmpty() && tab==1){
         assert(screen.copy(0,0,WIDTH,BAR).save(preview));
@@ -78,6 +87,21 @@ static void checkLogHistory(){
 int main(int argc,char **argv){
     QApplication app(argc,argv);
     checkLogHistory();
+    for(int percent:{-1,0,7,56,99,100})for(int charging:{0,1})for(int online:{0,1}){
+        QImage original(WIDTH,BAR,QImage::Format_Grayscale8),current(WIDTH,BAR,QImage::Format_Grayscale8);
+        for(auto im:{&original,&current})
+            title({im->bits(),int(im->bytesPerLine()),1},0,{percent,charging},online,im==&current);
+        for(int y=16;y<72;++y){
+            for(int x=-17;x<=17;++x)
+                assert(current.pixel(TABS+60+x,y)==original.pixel(TABS+WIFI/2+x,y));
+            for(int x=0;x<50;++x)
+                assert(current.pixel(TABS+85+x,y)==original.pixel(METER_X+12+x,y));
+            for(int x=WIDTH-EXIT_SIZE-(percent==100?86:72);x<WIDTH-EXIT_SIZE-12;++x)
+                assert(current.pixel(x+(percent==100?6:0),y)==original.pixel(x,y));
+            for(int x:{TABS+38,TABS+81,TABS+136,WIDTH-EXIT_SIZE-2})
+                assert(current.pixelColor(x,y)==Qt::white);
+        }
+    }
     {
         QTemporaryDir dir;
         PowerPolicy mode(dir.filePath("power-mode"));

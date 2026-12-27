@@ -30,8 +30,7 @@ static void glyph(struct header c,int x,struct glyph g,int ink){
         if(a)box(c,x+col,24+y,1,1,255-((255-ink)*a)/3);
     }
 }
-static void meter(struct header c,struct battery b){
-    int x=METER_X+12;
+static void meter(struct header c,struct battery b,int x,int right){
     box(c,x,32,45,24,0);box(c,x+3,35,39,18,255);box(c,x+46,39,4,10,0);
     if(b.percent<0||b.percent>100){
         box(c,x+16,43,13,3,0);
@@ -43,14 +42,12 @@ static void meter(struct header c,struct battery b){
     } else if(b.percent){
         box(c,x+5,37,1+34*b.percent/100,14,0);
     }
-    int n=b.percent, right=WIDTH-EXIT_SIZE-12;
+    int n=b.percent;
     right-=digits[10].width;glyph(c,right,digits[10],0);
     do{struct glyph g=digits[n%10];right-=g.width;glyph(c,right,g,0);n/=10;}while(n);
 }
 // Match the battery's 24-pixel height without moving any touch boundaries.
-static void wifi_icon(struct header c,int online){
-    const int cx=TABS+WIFI/2;
-    box(c,TABS,16,WIFI,56,255);
+static void wifi_icon(struct header c,int online,int cx){
     for(int y=-3;y<=20;y++)for(int x=-17;x<=17;x++){
         int r=x*x+y*y;
         if(r<=10 || (abs(x)*3<=y*4 && ((r>=36 && r<81) ||
@@ -63,7 +60,7 @@ static void wifi_icon(struct header c,int online){
     }
 }
 static unsigned bar_language;
-static void title(struct header c,int selected,struct battery b,int online){
+static void title(struct header c,int selected,struct battery b,int online,int with_badge){
     box(c,0,0,WIDTH,BAR,255);
     box(c,0,BAR-2,WIDTH,2,120);
     box(c,WIDTH-EXIT_SIZE,22,2,44,150);
@@ -77,6 +74,9 @@ static void title(struct header c,int selected,struct battery b,int online){
         glyph(c,(left+right-g.width)/2,g,i==selected?0:40);
         if(i==selected)box(c,left+30,BAR-5,right-left-60,5,0);
     }
-    wifi_icon(c,online);
-    meter(c,b);
+    // Draw at native size. Use the blank margins for the mode badge,
+    // and give the third digit at full charge an extra six pixels.
+    wifi_icon(c,online,TABS+(with_badge?60:WIFI/2));
+    meter(c,b,with_badge?TABS+85:METER_X+12,
+          WIDTH-EXIT_SIZE-(with_badge && b.percent==100?6:12));
 }

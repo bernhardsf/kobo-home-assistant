@@ -161,7 +161,7 @@ def install(drive,pkg,old,backup,action):
         # the runtime files and Qt package after verifying the installed pair.
         if action in ('patch','undo-patch'):
             prior=(old/'VERSION').read_text().strip()
-            require(prior in (PATCH_FROM,'2.1.7','2.1.6','2.1.5','2.1.4','2.1.3'),'Unsupported previous release')
+            require(prior in (PATCH_FROM,'2.2.0','2.1.7','2.1.6','2.1.5','2.1.4','2.1.3'),'Unsupported previous release')
             previous=release(old,prior)
             if action=='patch':
                 h=previous

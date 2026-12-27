@@ -60,6 +60,8 @@ int main(int argc,char**argv){
     wait(400);
     const auto log=Trial::read(Trial::trial+"session.log");
     assert(log.contains("eco resume") && log.count("verified")==2);
+    const auto preview=qEnvironmentVariable("KOBO_HEADER_PREVIEW");
+    if(!preview.isEmpty())assert(panel->grab(QRect(0,0,WIDTH,BAR)).save(preview+".eco.png"));
     const auto events=Trial::read(Trial::trial+"events");
     assert(events.contains("pace quiet") && events.contains("eco-idle") && events.contains("pace fast"));
     assert(!events.contains("down 406"));

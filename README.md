@@ -30,7 +30,7 @@ Home Assistant controls each view’s layout and permissions. Choose a compact v
 
 Tap **P**, **B** or **E** beside Wi-Fi to choose [Performance, Balanced or Eco](docs/runtime.md#battery-modes). Balanced keeps the dashboard live. Eco pauses updates after five idle minutes. Tap once to reconnect.
 
-## 🛠️ Developer preview · v2.2.1
+## 🛠️ Developer preview · v2.2.2
 
 This build targets **Clara Colour 0393**, firmware **6.1.286258**, [KOBrowser 0.1.0](https://github.com/avoloshko/KOBrowser) and [NickelMenu](https://github.com/pgaskin/NickelMenu). Other firmware and devices are unverified. The reader software includes a native plugin. Back up your reader before testing.
 

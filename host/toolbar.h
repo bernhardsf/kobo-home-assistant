@@ -59,31 +59,27 @@ inline void Panel::paintEvent(QPaintEvent *event){
     bar_language=language;
     paintedRoute=hasRoute();
     waitingWifi=QRect();
-    title({strip.bits(),int(strip.bytesPerLine()),1},state.frame?state.tab:-1,{charge,charging},paintedRoute);
+    const bool showTabs=!canRetry() && (state.accepts() || state.phase==Session::Paused || wakeCheck.isActive());
+    const bool starting=!state.frame && state.phase==Session::Connecting;
+    const bool withBadge=!authorizing() && (showTabs || (starting && !canRetry()));
+    title({strip.bits(),int(strip.bytesPerLine()),1},state.frame?state.tab:-1,{charge,charging},paintedRoute,withBadge);
     p.drawImage(0,0,strip);
     const auto badge=[&](int x){
         p.save();
         p.setPen(QPen(Qt::black,2));
         p.setBrush(Qt::white);
-        p.drawRect(x,27,34,34);
-        text({x,25,35,38},QString(QChar::fromLatin1(policy.active(charging))),26,true);
+        p.drawRect(x,29,30,30);
+        text({x,27,31,34},QString(QChar::fromLatin1(policy.active(charging))),23,true);
         p.restore();
     };
-    if(!authorizing()){
-        // Keep all tab and close coordinates. Fit the status indicators
-        // inside the existing 218 px battery target.
-        p.fillRect(TABS,0,218,88,Qt::white);
-        badge(TABS+5);
-        p.drawImage(QRect(TABS+41,16,48,56),strip,QRect(TABS,16,WIFI,56));
-        p.drawImage(QRect(TABS+89,16,129,56),strip,QRect(METER_X,16,METER,56));
-    }
+    if(withBadge)badge(TABS+5);
     if(resting){
         p.fillRect(0,0,TABS,88,Qt::black);
         p.setPen(Qt::white);
         text({0,0,TABS,88},"Eco · Paused · Tap to reconnect",31,true);
         return;
     }
-    if(!canRetry() && (state.accepts() || state.phase==Session::Paused || wakeCheck.isActive())){
+    if(showTabs){
         if(authorizing()){
             p.fillRect(0,0,968,88,Qt::white);
             text({10,0,660,88},nav.auth,30,true);
@@ -93,7 +89,7 @@ inline void Panel::paintEvent(QPaintEvent *event){
         if(!nav.legacy)nav.paint(p,surface->font(),state.tab,expanded,menuPage);
         return;
     }
-    if(!state.frame && state.phase==Session::Connecting){
+    if(starting){
         // The logo and step label live below the bar. Leave room for the
         // original Wi-Fi and exit icons, even when retry becomes available.
         p.fillRect(0,0,TABS,BAR-2,Qt::white);
