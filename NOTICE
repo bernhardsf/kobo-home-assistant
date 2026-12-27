@@ -1,0 +1,20 @@
+Kobo Home Assistant is an independent community project. Its source code
+is MIT licensed. Kobo and Home Assistant are trademarks of their respective
+owners. This project is not endorsed by Rakuten Kobo or the Open Home
+Foundation.
+
+The compiled panel includes the Go runtime and standard library.
+See LICENSES/Go-BSD.txt for their copyright and license.
+
+The native plugin dynamically links Qt 6 Core, GUI and Widgets supplied
+by the reader. Qt is copyright The Qt Company Ltd. and other contributors.
+See LICENSES/LGPL-3.0-only.txt and LICENSES/GPL-3.0-only.txt. The release
+contains the plugin source and build instructions in docs/reader.md.
+The plugin uses shared Qt libraries. No Qt libraries or Kobo firmware
+are redistributed in this installer.
+
+Install these dependencies separately from their maintainers.
+NickelMenu (MIT) https://github.com/nicoverbruggen/NickelMenu
+KOBrowser (BSD-3-Clause) https://github.com/avoloshko/KOBrowser
+Kobuild (build tools only) https://github.com/nicoverbruggen/kobuild
+Each dependency retains its own terms and third-party notices.

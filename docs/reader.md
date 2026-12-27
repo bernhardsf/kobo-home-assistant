@@ -11,7 +11,7 @@
 ## 📦 1. Prepare the reader
 
 - Join Wi-Fi. If needed, install [NickelMenu for Qt 6](https://github.com/nicoverbruggen/NickelMenu/releases) by placing its `Kobo.tgz` in `.kobo/`. Eject and let it finish. Then extract [kobrowser-kobo-0.1.0.zip](https://github.com/avoloshko/KOBrowser/releases/tag/v0.1.0) to the Kobo drive root. Verify browser touch and exit.
-- Download **Kobo-Home-Assistant-v2.2.4.zip** from the [release](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4). Choose the installer ZIP with the compiled plugin. To verify it, download `SHA256SUMS` to the same folder and run `shasum -a 256 -c SHA256SUMS` there. Look for `OK`, then unzip on your computer.
+- Download **Kobo-Home-Assistant-v2.2.6.zip** from the [release](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.6). Choose the installer ZIP with the compiled plugin. To verify it, download `SHA256SUMS` to the same folder and run `shasum -a 256 -c SHA256SUMS` there. Look for `OK`, then unzip on your computer.
 - Close the dashboard with **×**. Connect USB, tap **Connect** and confirm the volume is `/Volumes/KOBOeReader`.
 
 ## 🔌 2. Install from Terminal
@@ -19,7 +19,7 @@
 If you unzipped in Downloads, open a terminal and run
 
 ~~~sh
-cd ~/Downloads/Kobo-Home-Assistant-v2.2.4
+cd ~/Downloads/Kobo-Home-Assistant-v2.2.6
 python3 -B native.py check
 ~~~
 
@@ -28,11 +28,11 @@ Resolve any mismatch before continuing. Once the check passes, choose **one** co
 | Starting point | Command |
 | --- | --- |
 | First install, no existing v2 folder | `python3 -B native.py fresh` |
-| Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.3 | `python3 -B native.py patch --previous "/path/to/old/release"` |
+| Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.5 | `python3 -B native.py patch --previous "/path/to/old/release"` |
 
-For upgrades, replace the example path with the **original** folder, such as `/path/to/old/build/v2.2.0/release`. Keep this ZIP and the USB backup under `build/v2.2.4/` for recovery.
+For upgrades, keep the original ZIP. Replace the example path with the **original** folder, such as `/path/to/old/build/v2.2.0/release`. Keep the new ZIP and the USB backup under `build/v2.2.6/` for recovery.
 
-Wait for **USB read-back passed**. Eject the reader, unplug and let the update finish. Restart the reader. Open **NickelMenu → Home Assistant**. Confirm **v2.2.4** at the bottom of the launcher or in **Settings → System**.
+Wait for **USB read-back passed**. Eject the reader, unplug and let the update finish. Restart the reader. Open **NickelMenu → Home Assistant**. Confirm **v2.2.6** at the bottom of the launcher or in **Settings → System**.
 
 <p align="center">
   <img src="images/welcome.png" width="32%" alt="First launch with Connect Home Assistant and Try the demo">
@@ -64,7 +64,7 @@ python3 -B uninstall.py --apply
 
 3. Eject, unplug and restart. Tap **NickelMenu → Finish uninstall** to verify and remove the native plugin. Wait for **Home Assistant removed**, then restart. Confirm the launcher and menu entry are gone before reinstalling with `native.py fresh`.
 
-The script saves settings, tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
+The script saves settings, exported tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
 
 **Tested on simulated storage only.** If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
 
@@ -74,7 +74,7 @@ The script saves settings, tab files and inactive pictures under `~/.kobo-home-a
 - **Undo an upgrade** · Export tabs first. For older versions, switch to Standard with path `/`. Reconnect and run `python3 -B native.py undo-patch --previous "/path/to/old/release"`. Eject and restart.
 - **Disable or restore** · Run `python3 -B native.py disable` or `python3 -B native.py enable` from the matching release. Disabling keeps the account on disk. Sign out while online before handing the Kobo to someone else.
 
-KOBrowser runs without Chromium’s sandbox. Use only trusted views. USB access can expose the saved session. Revoke it in Home Assistant if you lose the reader.
+**Protect your account.** KOBrowser runs without Chromium’s sandbox. Open only trusted dashboards over HTTPS. Use a dedicated non-admin account and enforce permissions in Home Assistant. Hiding a tab does not restrict access. Anyone with USB access may copy a saved session. Revoke it in Home Assistant if the reader is lost.
 
 <details>
 <summary>Advanced · Build from source or diagnose a slow wake</summary>

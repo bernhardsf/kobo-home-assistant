@@ -6,7 +6,7 @@
 
 Turn a Kobo Clara Colour into a touch dashboard for Home Assistant. Dim a lamp, start a scene or check energy use. A short press puts the reader to sleep. Press again to return to the same tab. Choose **Kobo Home** to read a book.
 
-**[Download v2.2.4](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.4)** · [Installation](docs/reader.md) · [Set up tabs and sleep pictures](docs/settings.md)
+**[Download v2.2.6](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.6)** · [Installation](docs/reader.md) · [Set up tabs and sleep pictures](docs/settings.md)
 
 <p align="center">
   <img src="docs/images/home.png" width="32%" alt="Open Home Assistant or return to Kobo Home">
@@ -53,8 +53,17 @@ Copy the [Kobo style guide](.github/instructions/kobo-dashboard.instructions.md)
 
 > Follow the Kobo style guide. Inspect my existing lights and scenes, then build a separate Kobo dashboard with Floor plan and Scenes. Use the two custom dashboard screenshots I provide as visual references. Show me the entity mapping and a 536 × 679 preview of each view. Leave my regular dashboard untouched and wait for approval before deploying.
 
+<a id="compatibility"></a>
+
 ## 🧪 Compatibility
 
-Tested an upgrade from v2.2.0 on Clara Colour 0393, firmware 6.1.286258. Fresh installation and rollback tested on simulated USB storage only.
+| Component | Tested scope |
+| --- | --- |
+| Kobo Clara Colour **0393** | Firmware **6.1.286258**. Other models and firmware are blocked by the installer. |
+| Reader software | NickelMenu for Qt 6 and KOBrowser **0.1.0** |
+| Installer | Python 3.10+. Physical USB on macOS, simulated storage on Linux. |
+| Recovery | Upgrades tested on the reader. Clean reinstall and rollback tested on simulated storage. |
 
-Independent community project · [MIT license](LICENSE)
+Check [installation and removal](docs/reader.md) before changing your reader. Use the [security policy](.github/SECURITY.md) for private reports. Include the model, firmware and app version in other reports. Keep logs and personal dashboards private.
+
+Independent community project. Unaffiliated with Rakuten Kobo and the Open Home Foundation. [MIT license](LICENSE) · [Dependency notices](NOTICE)

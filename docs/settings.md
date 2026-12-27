@@ -4,7 +4,7 @@
 
 # Reader settings
 
-Tap **×** to leave the dashboard, then **Settings**. Use **Startup** to open Home Assistant on boot. **Language & time** changes dashboard language and the Home clock. The launcher stays in English.
+Tap **×** to leave the dashboard, then **Settings**. Before sign-in, choose **Device settings**. Use **Startup** to open Home Assistant on boot. **Language & time** changes dashboard language and the Home clock. The launcher stays in English.
 
 ## 🧭 Dashboard & tabs
 
