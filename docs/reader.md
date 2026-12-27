@@ -6,20 +6,19 @@
 
 **Before you start** · You’ll need Python 3.10+, a USB data cable and a Clara Colour **0393** on firmware **6.1.286258**. Back up the reader privately and leave at least 48 MiB free. This installs a native plugin. Stop if the model or firmware differs.
 
-**Computer requirements** · The prebuilt installer uses the Python standard library. We tested macOS with a reader and Linux with simulated storage. On both, mount the reader directly at `/Volumes/KOBOeReader` with write access. The installer rejects symlinks. The source build instructions below cover macOS.
+**Computer requirements** · The installer uses the Python standard library. We tested macOS with a reader and Linux with simulated storage. On both, mount the reader directly at `/Volumes/KOBOeReader` with write access. The installer rejects symlinks. The source build instructions below cover macOS.
 
 ## 📦 1. Prepare the reader
 
 - Join Wi-Fi. If needed, install [NickelMenu for Qt 6](https://github.com/nicoverbruggen/NickelMenu/releases) by placing its `Kobo.tgz` in `.kobo/`. Eject and let it finish. Then extract [kobrowser-kobo-0.1.0.zip](https://github.com/avoloshko/KOBrowser/releases/tag/v0.1.0) to the Kobo drive root. Verify browser touch and exit.
-- Download **Kobo-Home-Assistant-v2.2.6.zip** from the [release](https://github.com/bernhardsf/kobo-home-assistant/releases/tag/v2.2.6). Choose the installer ZIP with the compiled plugin. To verify it, download `SHA256SUMS` to the same folder and run `shasum -a 256 -c SHA256SUMS` there. Look for `OK`, then unzip on your computer.
+- **Installer ZIP** · Put `Kobo-Home-Assistant-v2.2.7.zip` and `SHA256SUMS` in the same folder. Run `shasum -a 256 -c SHA256SUMS` there. After you see **OK**, unzip on your computer. If you downloaded the source archive instead, [build the installer](#build-from-source) first.
 - Close the dashboard with **×**. Connect USB, tap **Connect** and confirm the volume is `/Volumes/KOBOeReader`.
 
 ## 🔌 2. Install from Terminal
 
-If you unzipped in Downloads, open a terminal and run
+Open Terminal in the folder containing `native.py` and run
 
 ~~~sh
-cd ~/Downloads/Kobo-Home-Assistant-v2.2.6
 python3 -B native.py check
 ~~~
 
@@ -27,12 +26,13 @@ Resolve any mismatch before continuing. Once the check passes, choose **one** co
 
 | Starting point | Command |
 | --- | --- |
-| First install, no existing v2 folder | `python3 -B native.py fresh` |
-| Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.5 | `python3 -B native.py patch --previous "/path/to/old/release"` |
+| First install or reinstall after removal | `python3 -B native.py fresh` |
+| Upgrade from v2.2.6 with both ZIPs extracted side by side | `python3 -B native.py patch --previous "../Kobo-Home-Assistant-v2.2.6/build/v2.2.6/release"` |
+| Upgrade from v2.1.3–2.1.7 or v2.2.0–2.2.6 in another folder | `python3 -B native.py patch --previous "/path/to/old/release"` |
 
-For upgrades, keep the original ZIP. Replace the example path with the **original** folder, such as `/path/to/old/build/v2.2.0/release`. Keep the new ZIP and the USB backup under `build/v2.2.6/` for recovery.
+Use the exact package that installed your current version. A patch preserves the live profile and settings. Keep both packages for rollback.
 
-Wait for **USB read-back passed**. Eject the reader, unplug and let the update finish. Restart the reader. Open **NickelMenu → Home Assistant**. Confirm **v2.2.6** at the bottom of the launcher or in **Settings → System**.
+After **USB read-back passed**, eject, unplug and let the update finish. Restart. Open **NickelMenu → Home Assistant → Settings → System** and confirm **v2.2.7**.
 
 <p align="center">
   <img src="images/welcome.png" width="32%" alt="First launch with Connect Home Assistant and Try the demo">
@@ -42,7 +42,7 @@ Wait for **USB read-back passed**. Eject the reader, unplug and let the update f
 
 ## 🔑 3. Sign in and verify
 
-Tap **Connect Home Assistant → Server address**. Enter your trusted HTTPS address without a path, tap **Apply → Test connection** and sign in with a dedicated, limited account. Use **Keyboard** for text entry. Complete any verification in Home Assistant.
+If already signed in, open your dashboard and check your settings. Otherwise tap **Connect Home Assistant → Server address**. Enter your trusted HTTPS address without a path, tap **Apply → Test connection** and sign in with a dedicated, limited account. Use **Keyboard** for text entry. Complete any verification in Home Assistant.
 
 In **Standard**, set **Dashboard URL** to your view path, for example `/lovelace/home`. Tap **Save dashboard → Open Home Assistant**. Sleep for 30 seconds, then wake. Confirm the selected view and brightness return.
 
@@ -52,18 +52,21 @@ In **Standard**, set **Dashboard URL** to your view path, for example `/lovelace
   <img src="images/loading-4.png" width="32%" alt="Wait for the dashboard to load">
 </p>
 
+<a id="preferences"></a>
+
 ## 💾 Keep your settings
 
-The updated installer saves preferences before **patch**, **undo-patch** and **uninstall**. It writes `.adds/kobrowser/kobo-home-settings.json` on the reader and prints the location of a second copy on your computer. To save at any other time, connect over USB and run `python3 -B native.py save-settings`. Connecting alone does nothing.
+Starting with v2.2.7, **patch**, **undo-patch** and **uninstall** automatically save preferences to `.adds/kobrowser/kobo-home-settings.json` on the Kobo. The installer prints the location of a second copy on your computer. Keep it outside the installer folder before deleting old versions.
 
-- **Reinstall** · `native.py fresh` restores brightness, light and sleep timers, battery mode, language, clock zone, refresh, wake, warning and startup preferences. Signing out turns off automatic startup. Sign in again and import your exported tabs separately.
-- **After a reset** · Copy the saved JSON back to `.adds/kobrowser/` before installing. It contains no server address, login, session, dashboard links or pictures.
-- **Start over** · Use `python3 -B native.py fresh --clean` to ignore saved settings. To remove the reader copy during uninstall, add `--forget-settings` to both uninstall commands below.
+- **Save now** · With the reader connected, run `python3 -B native.py save-settings` from its matching installer. Eject after verification. Connecting USB alone does nothing.
+- **Reinstall** · `python3 -B native.py fresh` restores brightness, light and sleep timers, power mode, language, clock zone, refresh, wake, warning and startup preferences. Sign in again and import tabs separately. Signing out disables automatic startup.
+- **After a reset** · Reinstall the dependencies, then copy the saved JSON into `.adds/kobrowser/` before running `fresh`. The snapshot excludes server addresses, credentials, sessions, tabs and pictures.
+- **Start over** · `python3 -B native.py fresh --clean` ignores the snapshot. If the installer reports an invalid file, move it off the reader before retrying.
 
 ## 🗑️ Uninstall
 
-1. Export custom tabs first. While online, tap **Settings → Connection → Sign out**. If that fails, revoke the reader session in Home Assistant. Close the app and connect over USB.
-2. Open Terminal in the extracted installer folder for the installed version. The original v2.2.6 ZIP predates automatic restore. For that version, use the updated [native.py](../native.py) and [uninstall.py](../uninstall.py) together in the extracted folder. Preview removal, then apply it only if the preview looks right.
+1. Export custom tabs. While online, tap **Settings → Connection → Sign out**. If that fails, revoke the reader session in Home Assistant. Close the app and connect over USB.
+2. From the matching installer folder, preview removal. To discard the reader’s snapshot, append `--forget-settings` to both commands. Apply only after checking the preview.
 
 ~~~sh
 python3 -B uninstall.py
@@ -74,20 +77,22 @@ python3 -B uninstall.py --apply
 
 The script saves settings, exported tab files and inactive pictures under `~/.kobo-home-assistant-backups/`. It removes the v2 profile, local sessions and logs. Books, active sleep pictures, KOBrowser, NickelMenu and separate legacy logins stay in place.
 
-**Verified on a Clara Colour 0393 with firmware 6.1.286258.** Removing v2.2.6 restored the stock home screen and reinstalling opened the welcome screen. Automatic preference restore has been tested on simulated storage only. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
+**Tested on Clara Colour 0393, firmware 6.1.286258** · v2.2.6 removal restored Kobo Home and reinstall opened the welcome screen. v2.2.7 has passed simulated USB tests only. If USB removal stops, reconnect and rerun the preview. If the plugin mismatches, stop and check the original release.
 
 ## 🛟 Recovery
 
 - **Waiting for Home Assistant** · Check Wi-Fi and the server address. Controls wait for a fresh reply. Use **Retry** if needed. Copy `session.log` from `.adds/kobrowser/v2/` privately before reopening repeatedly.
-- **Undo an upgrade** · Export tabs first. For older versions, switch to Standard with path `/`. Reconnect and run `python3 -B native.py undo-patch --previous "/path/to/old/release"`. Eject and restart.
+- **Undo an upgrade** · Export tabs first. For older versions, switch to Standard with path `/`. Reconnect and run `python3 -B native.py undo-patch --previous "/path/to/old/release"` from the v2.2.7 folder with the same path you used for the upgrade. Eject and restart.
 - **Disable or restore** · Run `python3 -B native.py disable` or `python3 -B native.py enable` from the matching release. Disabling keeps the account on disk. Sign out while online before handing the Kobo to someone else.
 
 **Protect your account.** KOBrowser runs without Chromium’s sandbox. Open only trusted dashboards over HTTPS. Use a dedicated non-admin account and enforce permissions in Home Assistant. Hiding a tab does not restrict access. Anyone with USB access may copy a saved session. Revoke it in Home Assistant if the reader is lost.
 
+<a id="build-from-source"></a>
+
 <details>
 <summary>Advanced · Build from source or diagnose a slow wake</summary>
 
-For the installer ZIP, skip the build. For a source checkout on Apple silicon, install Xcode command line tools, Python 3.10+, Go 1.23+, Chrome, desktop Qt 5 and the [Kobuild SDK](https://github.com/nicoverbruggen/kobuild/releases/tag/v1.0.0-rc) with ARM Qt 6.5.2. Set `KOBUILD_KIT` to the folder containing `host/`, `qt6/` and `tools-6.5.2/`.
+Skip this build if your installer contains `build/v2.2.7/release/`. For a source checkout on Apple silicon, install Xcode command line tools, Python 3.10+, Go 1.23+, Chrome, desktop Qt 5 and the [Kobuild SDK](https://github.com/nicoverbruggen/kobuild/releases/tag/v1.0.0-rc) with ARM Qt 6.5.2. Set `KOBUILD_KIT` to the folder containing `host/`, `qt6/` and `tools-6.5.2/`.
 
 ~~~sh
 python3 -m venv .venv
