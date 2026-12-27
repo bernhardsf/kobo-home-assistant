@@ -6,6 +6,7 @@ import sys
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import build
+import catalog
 from wake import stale_socket
 
 with sync_playwright() as browser:
@@ -304,7 +305,22 @@ with sync_playwright() as browser:
     arrow.tap()
     panel.locator('#languages button[value=en]').tap()
     assert german.evaluate("ops.at(-1)==='NONCE:language:en'")
-    german.evaluate("fire('language',1)")
+    german.evaluate("fire('language','en')")
     assert panel.is_hidden() and german.evaluate("ops.at(-1)==='NONCE:refresh' && sessionStorage.getItem('vinea.kobo.language')==='en'")
+    for code, messages in catalog.messages.items():
+        sample=chromium.new_page(viewport={'width':536,'height':679},offline=True)
+        sample.set_default_timeout(3500)
+        sample.route("**/*",lambda route:route.fulfill(status=200,content_type="text/html",body="<body></body>"))
+        sample.add_init_script("window.ops=[];window.claraAppRequest=s=>ops.push(s);"+setup.replace('let language="en"',f'let language="{code}"'))
+        sample.goto("http://offline.test/kobo-panel/home?reader=1&external_auth=1")
+        sample.evaluate(mount)
+        sample.wait_for_function('ops.includes("NONCE:dashboard")')
+        sample.evaluate("fire('tools',{level:18,seconds:15,sleep:600,power:{choice:'B1',active:'B',saved:true}})")
+        panel=sample.locator('#clara-reader-tools')
+        for selector,key in [('#done','settings.done'),('#boost','power.usePerformanceCharging'),
+                             ('#duration','timer.seconds15'),('#sleep-duration','timer.minutes10'),
+                             ('#explain','power.balancedHint'),('#power b','power.mode')]:
+            assert panel.locator(selector).text_content()==messages[key], (code,key)
+        sample.close()
     chromium.close()
 print("Three-tab compatibility, stale replies, battery, timers and slider passed on a simulated panel.")

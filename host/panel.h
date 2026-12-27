@@ -196,7 +196,8 @@ class Panel final : public QObject {
     QTimer poll,paintSoon,wakeCheck;
     QElapsedTimer sinceProbe,sinceLink,openingTime,clock;
     qint64 offset=sleepOffset();
-    int gesture=-1,language=0,charge=-1;
+    int gesture=-1,charge=-1;
+    const ReaderLabels *labels=&readerLabels[0];
     bool charging=false,dirty=false,linked=false,dim=false,unavailable=false;
     bool disconnected=false,logging=false;
     QImage image{widthPx,body,QImage::Format_RGB16};
@@ -227,7 +228,7 @@ class Panel final : public QObject {
     }
     void loadLanguage(){
         const auto locale=read(trial+"settings/language");
-        for(int i=0;i<6;i++)if(locale==codes[i])language=i;
+        for(const auto &entry:readerLabels)if(locale==entry.code)labels=&entry;
     }
     void releaseSurface(){
         if(!surface)return;

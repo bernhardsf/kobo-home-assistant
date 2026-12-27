@@ -23,9 +23,14 @@ class Home final : public QWidget {
     bool checking=false,available=false,connected=false;
     int batteryPct=-1;
     bool charging=false;
-    const QStringList langs{"English","Deutsch","Español","日本語","Français","Italiano"};
+    static QStringList locales(bool names){
+        QStringList result;
+        for(const auto &item:readerLabels)result<<QString::fromUtf8(names?item.name:item.code);
+        return result;
+    }
+    const QStringList langs=locales(true);
     const QStringList zones{"Local time","America/Los_Angeles","Europe/Berlin","Asia/Tokyo"};
-    const QStringList languages{"en","de","es","ja","fr","it"};
+    const QStringList languages=locales(false);
     const QList<int> delays{15,30,60,120,300,600,1800,3600,10800,21600,43200,86400,0};
     const QStringList refresh{"Changes","Every page"};
     const QStringList types{"standard","custom","demo"};

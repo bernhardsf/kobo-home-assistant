@@ -24,11 +24,11 @@ static void compareHeader(const QImage &screen,int tab){
     // Only the status area changes. Preserve every tab and exit pixel.
     for(int y=0;y<BAR;++y)for(int x=0;x<WIDTH;++x)
         if(x<TABS || x>=WIDTH-EXIT_SIZE)assert(screen.pixel(x,y)==reference.pixel(x,y));
-    assert(screen.pixelColor(TABS+5,38).lightness()<128);
+    assert(screen.pixelColor(MODE_X,38).lightness()<128);
     // Both icons retain their original pixels. Only their centers move.
     for(int y=16;y<72;++y){
         for(int x=-17;x<=17;++x)
-            assert(screen.pixel(TABS+60+x,y)==reference.pixel(TABS+WIFI/2+x,y));
+            assert(screen.pixel(WIFI_CENTER+x,y)==reference.pixel(TABS+WIFI/2+x,y));
         for(int x=0;x<50;++x)
             assert(screen.pixel(TABS+85+x,y)==reference.pixel(METER_X+12+x,y));
         for(int x=WIDTH-EXIT_SIZE-72;x<WIDTH-EXIT_SIZE;++x)
@@ -93,12 +93,12 @@ int main(int argc,char **argv){
             title({im->bits(),int(im->bytesPerLine()),1},0,{percent,charging},online,im==&current);
         for(int y=16;y<72;++y){
             for(int x=-17;x<=17;++x)
-                assert(current.pixel(TABS+60+x,y)==original.pixel(TABS+WIFI/2+x,y));
+                assert(current.pixel(WIFI_CENTER+x,y)==original.pixel(TABS+WIFI/2+x,y));
             for(int x=0;x<50;++x)
                 assert(current.pixel(TABS+85+x,y)==original.pixel(METER_X+12+x,y));
             for(int x=WIDTH-EXIT_SIZE-(percent==100?86:72);x<WIDTH-EXIT_SIZE-12;++x)
                 assert(current.pixel(x+(percent==100?6:0),y)==original.pixel(x,y));
-            for(int x:{TABS+38,TABS+81,TABS+136,WIDTH-EXIT_SIZE-2})
+            for(int x:{TABS+42,TABS+81,TABS+136,WIDTH-EXIT_SIZE-2})
                 assert(current.pixelColor(x,y)==Qt::white);
         }
     }
@@ -385,7 +385,7 @@ int main(int argc,char **argv){
     panel=next.findChild<QWidget*>("vineaV2");
     for(int i=0;i<60 && read("events").count("started")<4;++i)wait(50);
     wait(150);
-    tap(panel,870,45);
+    tap(panel,MODE_X+15,45);
     wait(200);
     assert(read("sleep-seconds")=="15" && read("events").contains("sleep-result 15 saved"));
     if(qEnvironmentVariableIsSet("KOBO_TEST_IDLE")){

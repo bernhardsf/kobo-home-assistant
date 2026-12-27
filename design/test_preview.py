@@ -238,6 +238,7 @@ with sync_playwright() as driver:
     click("battery","battery")
     click("power-mode/Eco","eco")
     assert page.locator(".power-badge").inner_text()=="E"
+    assert page.locator(".bar > svg + button .power-badge").count()==1
     click("toggle/boost")
     click("power-mode/Performance")
     assert page.locator("#timeout").input_value()=="30 seconds"

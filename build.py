@@ -71,12 +71,7 @@ def labels(work):
     (work/'release.h').write_text('#define KOBO_RELEASE "' +version()+'"\n')
     # Generate the original six-language v1 tab, icon and meter bitmaps.
     run(sys.executable,'-B',HERE/'render_labels.py',work/'bar-labels.h')
-    data = {row[0]:row for row in catalog.rows}
-    with (work/'labels.h').open('w') as f:
-        for key,values in [('codes',list(catalog.languages)),('opening',data['Opening Home Assistant…']),
-                          ('returning',data['Reconnecting to Home Assistant…'])]:
-            f.write('static const char *const '+key+'[] = {'+
-                    ','.join(json.dumps(v,ensure_ascii=False) for v in values)+'};\n')
+    (work/'labels.h').write_text(catalog.native_labels())
 
 def build(work, dest):
     release = version()

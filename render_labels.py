@@ -2,7 +2,7 @@
 from pathlib import Path
 import os,sys
 from playwright.sync_api import sync_playwright
-from catalog import languages,rows
+from catalog import languages, messages
 
 draw = r"""({text,weight,icon})=>{
     const canvas=document.createElement("canvas");
@@ -23,9 +23,9 @@ draw = r"""({text,weight,icon})=>{
     return [w,Array.from({length:w*40},(_,i)=>data[i*4+3])];
 }"""
 labels=[
-    ('Floor plan','M3 3h18v18H3zM11 3v6m0 4v8M3 12h5m7 1h5'),
-    ('Scenes','M10 4c0 5-3 8-8 9 5 1 8 4 8 9 1-5 4-8 9-9-5-1-8-4-9-9ZM19 2v6m-3-3h6'),
-    ('Tesla','M3 17v-6l3-7h12l3 7v6H3zM3 11h18M5 17v3m14-3v3M6 14h2m8 0h2')]
+    ('tabs.floorPlan','M3 3h18v18H3zM11 3v6m0 4v8M3 12h5m7 1h5'),
+    ('tabs.scenes','M10 4c0 5-3 8-8 9 5 1 8 4 8 9 1-5 4-8 9-9-5-1-8-4-9-9ZM19 2v6m-3-3h6'),
+    (None,'M3 17v-6l3-7h12l3 7v6H3zM3 11h18M5 17v3m14-3v3M6 14h2m8 0h2')]
 def render(path):
     with sync_playwright() as pw, path.open('w') as out:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROME','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'))
@@ -38,10 +38,9 @@ def render(path):
                 packed=bytes(sum(round(v*3/255) << (2*j) for j,v in enumerate(vals[i:i+4])) for i in range(0,len(vals),4))
                 out.write('{'+str(w)+',(const unsigned char*)"'+''.join('\\%03o'%b for b in packed)+'"},\n')
             out.write('};\n')
-        translations={row[0]:row for row in rows}
         out.write('static const char *const bar_codes[]={' + ','.join('"'+c+'"' for c in languages) + '};\n')
-        group('tabs',[(translations[label][i] if label in translations else label,w,icon)
-                      for i in range(len(languages)) for w in (400,700) for label,icon in labels])
+        group('tabs',[(messages[code][label] if label else 'Tesla',w,icon)
+                      for code in languages for w in (400,700) for label,icon in labels])
         group('digits',[(ch,400,'') for ch in '0123456789%'])
         browser.close()
 if __name__=='__main__':render(Path(sys.argv[1]))

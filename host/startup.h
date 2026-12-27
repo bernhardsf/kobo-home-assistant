@@ -14,7 +14,7 @@ struct Startup {
     static QRect artwork(){return {56,306,960,540};}
     Stage visible() const {return route?stage:Wifi;}
 
-    void paint(QPainter &p,const QRegion &damage,int language) const {
+    void paint(QPainter &p,const QRegion &damage,const ReaderLabels &labels) const {
         p.save();
         const QColor ink(16,46,61),blue(2,152,204);
         p.setPen(ink);
@@ -31,14 +31,6 @@ struct Startup {
         }
         if(damage.intersects(progress())){
             // The active segment names the current step, not elapsed time.
-            static const char *const labels[][5]={
-                {"Connecting to Wi-Fi…","Opening Home Assistant…","Signing in…","Loading dashboard…","Checking connection…"},
-                {"WLAN wird verbunden…","Home Assistant wird geöffnet…","Anmeldung läuft…","Dashboard wird geladen…","Verbindung wird geprüft…"},
-                {"Conectando al wifi…","Abriendo Home Assistant…","Iniciando sesión…","Cargando panel…","Comprobando conexión…"},
-                {"Wi-Fi に接続中…","Home Assistant を起動中…","ログイン中…","ダッシュボードを読み込み中…","接続を確認中…"},
-                {"Connexion au Wi-Fi…","Ouverture de Home Assistant…","Identification…","Chargement du tableau de bord…","Vérification de la connexion…"},
-                {"Connessione al Wi-Fi…","Apertura di Home Assistant…","Accesso in corso…","Caricamento della plancia…","Verifica della connessione…"}
-            };
             const int step=visible();
             const auto bounds=progress();
             for(int i=0;i<5;++i){
@@ -46,7 +38,15 @@ struct Startup {
                 p.fillRect(segment,i==step?blue:ink);
                 if(i>step)p.fillRect(segment.adjusted(2,2,-2,-2),Qt::white);
             }
-            const auto label=QString::fromUtf8(labels[language][step]);
+            const char *captionText=labels.opening;
+            switch(visible()){
+            case Wifi: captionText=labels.wifi;break;
+            case Opening: break;
+            case SignIn: captionText=labels.signIn;break;
+            case Dashboard: captionText=labels.dashboard;break;
+            case Verify: captionText=labels.verify;break;
+            }
+            const auto label=QString::fromUtf8(captionText);
             auto font=p.font();
             font.setPixelSize(32);
             font.setBold(false);

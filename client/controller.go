@@ -181,7 +181,7 @@ type readerRequests struct {
 	context  int
 	light    atomic.Int32
 	timeout  atomic.Int32
-	language atomic.Int32
+	language atomic.Pointer[string]
 	refresh  atomic.Bool
 }
 
@@ -190,9 +190,9 @@ func (r *readerRequests) accept(context int, nonce, payload string) {
 		return
 	}
 	if raw, ok := strings.CutPrefix(payload, nonce+":language:"); ok {
-		for i, code := range readerLanguages {
+		for _, code := range readerLanguages {
 			if raw == code {
-				r.language.Store(int32(i + 1))
+				r.language.Store(&raw)
 				break
 			}
 		}

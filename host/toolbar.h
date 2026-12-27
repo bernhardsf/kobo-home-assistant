@@ -11,7 +11,7 @@
 
 namespace Trial {
 static_assert(WIDTH==widthPx && BAR==bar);
-static_assert(sizeof(bar_codes)/sizeof(*bar_codes)==sizeof(codes)/sizeof(*codes));
+static_assert(sizeof(bar_codes)/sizeof(*bar_codes)==sizeof(readerLabels)/sizeof(*readerLabels));
 
 inline bool Panel::onCharger(){
     return battery_read("/sys/class/power_supply").charging;
@@ -50,13 +50,13 @@ inline void Panel::paintEvent(QPaintEvent *event){
         text({50,682,972,64},QString::fromUtf8(stopLabel(lastStop)),35,false);
         text({50,760,972,60},"Tap Retry or close with ×.",29,false);
     }else if(state.frame)p.drawImage(0,bar,image);
-    else startup.paint(p,event->region(),language);
+    else startup.paint(p,event->region(),*labels);
     if(typing)keys.paint(p,998);
     if(event->rect().y()>=bar&&!expanded)return;
     // Draw into a private strip. Never access the reader framebuffer.
     QImage strip(widthPx,bar,QImage::Format_Grayscale8);
     if(strip.isNull())return;
-    bar_language=language;
+    bar_language=labels-readerLabels;
     paintedRoute=hasRoute();
     waitingWifi=QRect();
     const bool showTabs=!canRetry() && (state.accepts() || state.phase==Session::Paused || wakeCheck.isActive());
@@ -72,7 +72,7 @@ inline void Panel::paintEvent(QPaintEvent *event){
         text({x,27,31,34},QString(QChar::fromLatin1(policy.active(charging))),23,true);
         p.restore();
     };
-    if(withBadge)badge(TABS+5);
+    if(withBadge)badge(MODE_X);
     if(resting){
         p.fillRect(0,0,TABS,88,Qt::black);
         p.setPen(Qt::white);
@@ -95,8 +95,8 @@ inline void Panel::paintEvent(QPaintEvent *event){
         p.fillRect(0,0,TABS,BAR-2,Qt::white);
         if(canRetry()){
             p.fillRect(680,0,WIDTH-EXIT_SIZE-680,BAR-2,Qt::white);
-            badge(637);
-            p.drawImage(QRect(680,16,WIFI,56),strip,QRect(TABS,16,WIFI,56));
+            badge(696);
+            p.drawImage(QRect(629,16,WIFI,56),strip,QRect(TABS,16,WIFI,56));
             p.fillRect(744,9,207,70,Qt::black);
             p.setPen(Qt::white);
             text({744,9,207,70},"Retry",32,true);
@@ -115,7 +115,7 @@ inline void Panel::paintEvent(QPaintEvent *event){
         text({744,9,207,70},"Retry",32,true);
     }else{
         badge(12);
-        text({64,0,890,bar-2},QString::fromUtf8(state.frame?returning[language]:opening[language]),32,true,&strip);
+        text({64,0,890,bar-2},QString::fromUtf8(state.frame?labels->reconnecting:labels->opening),32,true,&strip);
     }
 }
 }

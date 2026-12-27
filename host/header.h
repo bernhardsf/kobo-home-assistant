@@ -15,7 +15,7 @@ static void box(struct header c,int x,int y,int w,int h,int color){
 #include "battery.h"
 struct glyph {int width;const unsigned char *alpha;};
 #include "bar-labels.h"
-enum { METER=154, METER_X=WIDTH-EXIT_SIZE-METER, WIFI=64, TABS=METER_X-WIFI };
+enum { METER=154, METER_X=WIDTH-EXIT_SIZE-METER, WIFI=64, TABS=METER_X-WIFI, WIFI_CENTER=TABS+22, MODE_X=TABS+46 };
 static int hit(int x,int y){
     if(x<0 || x>=BAR || y<0 || y>=WIDTH)return -1;
     if(y<EXIT_SIZE)return 3;
@@ -76,7 +76,7 @@ static void title(struct header c,int selected,struct battery b,int online,int w
     }
     // Draw at native size. Use the blank margins for the mode badge,
     // and give the third digit at full charge an extra six pixels.
-    wifi_icon(c,online,TABS+(with_badge?60:WIFI/2));
+    wifi_icon(c,online,with_badge?WIFI_CENTER:TABS+WIFI/2);
     meter(c,b,with_badge?TABS+85:METER_X+12,
           WIDTH-EXIT_SIZE-(with_badge && b.percent==100?6:12));
 }

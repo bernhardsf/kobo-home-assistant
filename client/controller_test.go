@@ -147,21 +147,21 @@ func TestReaderLanguage(t *testing.T) {
 	path := filepath.Join(dir, "language")
 	for _, bad := range []string{"", "EN", "en:extra", "../ja", "it\n", "zz"} {
 		r.accept(12, "tag", "tag:language:"+bad)
-		if r.language.Load() != 0 {
+		if r.language.Load() != nil {
 			t.Fatal("invalid language", bad)
 		}
 	}
 	r.accept(0, "tag", "tag:language:fr")
 	r.accept(12, "tag", "other:language:de")
-	if r.language.Load() != 0 {
+	if r.language.Load() != nil {
 		t.Fatal("invalid context or token")
 	}
 	if savedLanguage(dir) != "en" || !writePreference(path, "invalid") || savedLanguage(dir) != "en" {
 		t.Fatal("fallback")
 	}
-	for i, code := range readerLanguages {
+	for _, code := range readerLanguages {
 		r.accept(12, "tag", "tag:language:"+code)
-		if int(r.language.Swap(0)) != i+1 || !writePreference(path, code) || savedLanguage(dir) != code {
+		if got := r.language.Swap(nil); got == nil || *got != code || !writePreference(path, code) || savedLanguage(dir) != code {
 			t.Fatal("preference", code)
 		}
 	}

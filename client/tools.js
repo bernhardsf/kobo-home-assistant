@@ -12,13 +12,12 @@
    if(!Object.hasOwn(koboLanguages,language))language='en';
    window.vineaReaderLanguage=language;
  }
- const column=Object.keys(koboLanguages).indexOf(language);
- const labels=new Map(koboMessages.map(row=>[row[0],row[column]]));
- const tr=key=>labels.get(key)||key;
+ const labels=koboMessages[language] || koboMessages.en;
+ const tr=key=>labels[key] ?? koboMessages.en[key] ?? key;
  let uncover=()=>{};
  if(config.private && kioskPage()){
    const cover=document.createElement("style");
-   cover.textContent='html::after{content:'+JSON.stringify(tr("Opening Home Assistant…"))+';position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;padding-top:132px!important;background:white url("/static/icons/favicon-192x192.png") center calc(50% - 14px)/96px 96px no-repeat!important;color:#18231f!important;font:600 18px system-ui!important;pointer-events:auto!important}';
+   cover.textContent='html::after{content:'+JSON.stringify(tr("startup.opening"))+';position:fixed!important;inset:0!important;z-index:2147483647!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;padding-top:132px!important;background:white url("/static/icons/favicon-192x192.png") center calc(50% - 14px)/96px 96px no-repeat!important;color:#18231f!important;font:600 18px system-ui!important;pointer-events:auto!important}';
    const watch=new MutationObserver(installCover);
    function installCover(){
      if(!document.documentElement)return;
@@ -77,7 +76,7 @@
  function readerTools(){
    const dialog=document.createElement("dialog");
    dialog.lang=language;
-   dialog.setAttribute("aria-label",tr("Kobo settings"));
+   dialog.setAttribute("aria-label",tr("settings.title"));
    const holder=document.createElement("div");
    dialog.append(holder);
    dialog.id="clara-reader-tools";
@@ -116,25 +115,25 @@
      '#message{font-size:14px;margin:0 0 12px}button[aria-pressed=true],#done{color:white;background:#16201e;border-color:#16201e}'+
      '#charge{border-bottom:1px solid #79817f;margin-bottom:10px;padding-bottom:6px}#charge header{display:flex;justify-content:space-between;align-items:center;font-weight:650}#history{display:block;width:100%;margin-top:5px;font:12px system-ui;fill:currentColor}#low{font-weight:bold}'+
      '#percent{display:flex;align-items:center;gap:4px}#percent:not(.charging) svg{display:none}'+
-     '</style><div class="panel"><div id="charge"><header><span>Battery · 24 h</span><b id="percent"><svg aria-hidden="true" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M8 0L0 10h5l-1 8 9-11H8z"/></svg><span></span></b></header><span id="low" hidden>Charge your Kobo</span>'+
-     '<svg id="history" viewBox="0 0 340 106" role="img" aria-label="'+tr('Battery · 24 h')+'">'+
+     '</style><div class="panel"><div id="charge"><header><span>'+tr("battery.history")+'</span><b id="percent"><svg aria-hidden="true" width="13" height="18" viewBox="0 0 13 18"><path fill="currentColor" d="M8 0L0 10h5l-1 8 9-11H8z"/></svg><span></span></b></header><span id="low" hidden>'+tr("battery.low")+'</span>'+
+     '<svg id="history" viewBox="0 0 340 106" role="img" aria-label="'+tr('battery.history')+'">'+
      '<g text-anchor="end"><text x="32" y="11">100%</text><text x="32" y="49">50%</text><text x="32" y="87">0%</text></g>'+
      '<g stroke="#919998"><line x1="40" y1="7" x2="333" y2="7"/><line x1="40" y1="45" x2="333" y2="45" stroke-dasharray="3 4"/><line x1="40" y1="83" x2="333" y2="83"/></g>'+
-     '<text x="40" y="102">−24 h</text><text text-anchor="middle" x="186" y="102">−12 h</text><text text-anchor="end" x="333" y="102">'+tr('Now')+'</text>'+
+     '<text x="40" y="102">−24 h</text><text text-anchor="middle" x="186" y="102">−12 h</text><text text-anchor="end" x="333" y="102">'+tr('battery.now')+'</text>'+
      '<path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="333" r="0"/></svg></div>'+
-     '<section id="power"><b>Power mode</b><div id="modes" role="group" aria-label="'+tr("Power mode")+'">'+
-     '<button data-code="P">Performance</button><button data-code="B">Balanced</button><button data-code="E">Eco</button></div>'+
+     '<section id="power"><b>'+tr("power.mode")+'</b><div id="modes" role="group" aria-label="'+tr("power.mode")+'">'+
+     '<button data-code="P">'+tr("power.performance")+'</button><button data-code="B">'+tr("power.balanced")+'</button><button data-code="E">'+tr("power.eco")+'</button></div>'+
      '<div id="explain"></div><button id="boost" role="switch">'+
      '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 19 19"><path d="M3 10l4 4 9-10" fill="none" stroke="white" stroke-width="2.8"/></svg>'+
-     'Use Performance while charging</button></section>'+
-     '<label for="light">Kobo brightness<output></output></label>'+
+     tr('power.usePerformanceCharging')+'</button></section>'+
+     '<label for="light">'+tr("light.brightness")+'<output></output></label>'+
      '<input id="light" type="range" min="1" max="100" step="1">'+
-     timerRow("timeout","Light off after","duration","times")+
-     (v2?timerRow("sleep","Sleep after","sleep-duration","sleep-times"):"")+
-     '<div id="locale"><button id="language-label" aria-expanded="false" aria-controls="languages">Language<span>'+koboLanguages[language]+'</span>'+chevron+'</button>'+
+     timerRow("timeout",tr("light.timeout"),"duration","times")+
+     (v2?timerRow("sleep",tr("sleep.timeout"),"sleep-duration","sleep-times"):"")+
+     '<div id="locale"><button id="language-label" aria-expanded="false" aria-controls="languages">'+tr("settings.language")+'<span>'+koboLanguages[language]+'</span>'+chevron+'</button>'+
      '<div id="languages" hidden role="group" aria-labelledby="language-label"></div></div><div id="message" role="status" hidden></div>'+
-     '<div class="buttons"><button id="refresh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4v7h-7M21 11a9 9 0 1 0-2 7"/></svg>Reload</button>'+
-     '<button id="done">Done</button></div></div>';
+     '<div class="buttons"><button id="refresh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4v7h-7M21 11a9 9 0 1 0-2 7"/></svg>'+tr("settings.reload")+'</button>'+
+     '<button id="done">'+tr("settings.done")+'</button></div></div>';
    // The v2 build supplies the installed version. Leave older launchers unlabelled.
    if(v2){
      const release=document.createElement("div");
@@ -166,7 +165,7 @@
    }
    function showReminder(){
      if(low() && !dismissed && !(v2 && dialog.open)){
-       const text=reading.Percent+'% · '+tr('Charge your Kobo')+'   ×';
+       const text=reading.Percent+'% · '+tr('battery.low')+'   ×';
        if(reminder.textContent!==text)reminder.textContent=text;
        if(!reminder.matches(':popover-open'))reminder.showPopover();
      }else if(reminder.matches(':popover-open'))reminder.hidePopover();
@@ -174,15 +173,15 @@
    if(v2)dialog.addEventListener("close",showReminder);
    function showCharge(){
      const {At,Percent,Points,Charging,Rate}=reading;
-     stats.textContent=tr(Charging?"Charging":Number.isFinite(Rate)&&Rate>0&&Percent>0?"{0}%/h · about {1} h left":"Estimating battery life…")
+     stats.textContent=tr(Charging?"battery.charging":Number.isFinite(Rate)&&Rate>0&&Percent>0?"battery.remaining":"battery.estimating")
        .replace("{0}",Number(Rate).toFixed(1)).replace("{1}",Math.round(Percent/Rate));
      const available=Percent>=0;
      meter.classList.toggle('charging',available&&Charging);
-     meter.querySelector('span').textContent=available?Percent+'%':tr('Unavailable');
+     meter.querySelector('span').textContent=available?Percent+'%':tr('common.unavailable');
      const hint=root.querySelector('#low');
      // Keep the sleep buttons fixed even if charge drops while the picker is open.
      hint.hidden=v2 || !low();
-     if(v2)root.querySelector('#charge header > span').textContent=tr(low()?'Charge your Kobo':'Battery · 24 h');
+     if(v2)root.querySelector('#charge header > span').textContent=tr(low()?'battery.low':'battery.history');
      const points=(Points||[]).filter(([t,p])=>t>=At-86400 && t<At && p>=0 && p<=100);
      if(available)points.push([At,Percent]);
      let last, path='';
@@ -218,9 +217,6 @@
    }
    languageButton.onclick=()=>localePicker(list.hidden);
    let pendingLanguage=null;
-   for(const el of root.querySelectorAll('label,span,button,#power b')){
-     for(const node of el.childNodes)if(node.nodeType===Node.TEXT_NODE)node.data=tr(node.data);
-   }
    for(const [code,name] of Object.entries(koboLanguages)){
      const button=document.createElement('button');
      button.textContent=name;
@@ -237,7 +233,7 @@
    }
    window.addEventListener('clara-language',e=>{
      if(!kioskPage() || !pendingLanguage)return;
-     const code=Object.keys(koboLanguages)[e.detail-1];
+     const code=e.detail;
      const saved=code===pendingLanguage;
      pendingLanguage=null;
      list.removeAttribute('aria-busy');
@@ -249,16 +245,16 @@
          return;
        }catch{}
      }
-     message.textContent=tr('Couldn’t save language.');
+     message.textContent=tr('settings.languageSaveFailed');
      message.hidden=false;
    });
    document.body.append(dialog);
    const slider=root.querySelector("input"), label=root.querySelector("output");
    // The embedded browser may not display native select popups.
    const message=root.querySelector("#message");
-   const choices=new Map([[15,"15 seconds"],[30,"30 seconds"],[60,"1 minute"],[120,"2 minutes"],[300,"5 minutes"],[600,"10 minutes"]]);
-   const sleepChoices=new Map([...choices,[1800,"30 minutes"],[3600,"1 hour"],[10800,"3 hours"],
-     [21600,"6 hours"],[43200,"12 hours"],[86400,"24 hours"],[0,"Never"]]);
+   const choices=new Map([[15,"timer.seconds15"],[30,"timer.seconds30"],[60,"timer.minute1"],[120,"timer.minutes2"],[300,"timer.minutes5"],[600,"timer.minutes10"]]);
+   const sleepChoices=new Map([...choices,[1800,"timer.minutes30"],[3600,"timer.hour1"],[10800,"timer.hours3"],
+     [21600,"timer.hours6"],[43200,"timer.hours12"],[86400,"timer.hours24"],[0,"timer.never"]]);
    function expand(active){
      for(const options of root.querySelectorAll(".times")){
        options.hidden=options!==active;
@@ -273,7 +269,7 @@
      const button=root.querySelector('#'+id), duration=button.querySelector("span");
      const options=root.querySelector('#'+button.getAttribute("aria-controls"));
      function display(n){
-       duration.textContent=tr(values.get(n)||"Unavailable");
+       duration.textContent=tr(values.get(n)||"common.unavailable");
        for(const b of options.children)b.setAttribute("aria-pressed",String(Number(b.value)===n));
      }
      button.onclick=()=>expand(options.hidden?options:null);
@@ -283,7 +279,7 @@
        b.textContent=tr(text);
        // Keep all 13 options on screen, with full labels in the selector and for speech.
        if(id==="sleep" && seconds){
-         const [unit,scale]=seconds<60?["{0} s",1]:seconds<3600?["{0} min",60]:["{0} h",3600];
+         const [unit,scale]=seconds<60?["timer.secondsShort",1]:seconds<3600?["timer.minutesShort",60]:["timer.hoursShort",3600];
          b.setAttribute("aria-label",tr(text));
          b.textContent=tr(unit).replace("{0}",seconds/scale);
        }
@@ -299,7 +295,7 @@
      function result(n,saved){
        if(!values.has(n))return;
        display(n);
-       message.textContent=saved?"":tr("Couldn’t save. Previous timer kept.");
+       message.textContent=saved?"":tr("timer.saveFailed");
        message.hidden=saved;
      }
      return {button,display,result};
@@ -312,11 +308,11 @@
      choice=value.choice;
      for(const b of buttons)b.setAttribute('aria-pressed',String(choice[0]===b.dataset.code));
      boost.setAttribute('aria-checked',String(choice[1]==="1"));
-     const hints={P:"Live updates at full speed",B:"Stays live · Fewer checks after 30 s",E:"Pauses after 5 min · Tap to reconnect"};
-     root.querySelector('#explain').textContent=tr(value.active==="P"&&choice[0]!=="P"?"Performance active while charging":hints[choice[0]]);
+     const hints={P:"power.performanceHint",B:"power.balancedHint",E:"power.ecoHint"};
+     root.querySelector('#explain').textContent=tr(value.active==="P"&&choice[0]!=="P"?"power.performanceCharging":hints[choice[0]]);
      if(choices.has(value.seconds))lightTimer.display(value.seconds);
      message.hidden=value.saved!==false;
-     if(!message.hidden)message.textContent=tr("Couldn’t save power mode.");
+     if(!message.hidden)message.textContent=tr("power.saveFailed");
    }
    function setPower(next){
      if(dialog.open && kioskPage() && next!==choice)notify("power:"+next);
@@ -355,7 +351,7 @@
      message.hidden=true;
      lightTimer.button.disabled=slider.disabled=level<1 || level>100;
      slider.value=level;
-     label.textContent=slider.disabled?tr("Unavailable"):slider.value+"%";
+     label.textContent=slider.disabled?tr("common.unavailable"):slider.value+"%";
      showCharge();
      dialog.showModal();
      if(v2)showReminder();

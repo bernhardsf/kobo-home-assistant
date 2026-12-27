@@ -328,11 +328,12 @@ func (r *control) settings(now time.Time) {
 		}
 		r.emit("clara-timeout", n)
 	}
-	if n := int(tools.language.Swap(0)); n > 0 && n <= len(readerLanguages) {
-		if !writePreference(filepath.Join(profile, "language"), readerLanguages[n-1]) {
-			n = 0
+	if requested := tools.language.Swap(nil); requested != nil {
+		code := *requested
+		if !writePreference(filepath.Join(profile, "language"), code) {
+			code = ""
 		}
-		r.emit("clara-language", n)
+		r.emit("clara-language", code)
 	}
 	wasDim := r.c.dim
 	r.c.tick(now)
