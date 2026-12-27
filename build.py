@@ -21,8 +21,8 @@ def run(*args, **kw):
     subprocess.run(args, check=True, **kw)
 
 def source_id():
-    """Fingerprint the code and UI shipped to the reader, excluding tests."""
-    sources=[HERE/name for name in ('build.py','catalog.py','render_labels.py',
+    """Fingerprint the reader and USB installer together, excluding tests."""
+    sources=[HERE/name for name in ('build.py','catalog.py','render_labels.py','native.py','uninstall.py',
             'launch/native-menu','launch/show-home.sh','brand/render.py',
             'brand/landscape.svg','brand/icons.json','brand/kobo-home-assistant.svg')]
     for directory in ('client','display','host'):
@@ -119,7 +119,7 @@ def build(work, dest):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--out',type=Path,default=DEFAULT/'package')
-    parser.add_argument('--bump',action='store_true',help='Increment the patch version only for changed runtime inputs')
+    parser.add_argument('--bump',action='store_true',help='Increment the patch version only for changed reader or installer inputs')
     parser.add_argument('--minor',action='store_true',help='Start a new minor release with --bump')
     args=parser.parse_args()
     if args.minor and not args.bump:parser.error('--minor requires --bump')

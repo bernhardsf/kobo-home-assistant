@@ -268,7 +268,7 @@ if __name__=='__main__':
             manifest[name]=n.digest(prior/name)
         (prior/'manifest.json').write_text(json.dumps(manifest))
         patch_roundtrip(base/'patch',dest,prior)
-        for prior_version in ['2.2.1','2.2.2']:
+        for prior_version in ['2.2.1','2.2.2','2.2.5']:
             (prior/'VERSION').write_text(prior_version+'\n')
             patch_roundtrip(base/prior_version,dest,prior)
         fresh(base/'new',dest)

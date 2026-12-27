@@ -20,7 +20,8 @@ UPDATE='.kobo/Kobo.tgz'
 PREFERENCES=APP+'kobo-home-settings.json'
 # These native baselines use this same launcher and opt-in.
 RELEASE=version()
-PATCH_FROM=list(json.loads((HERE/'versions.json').read_text()))[-2]
+PATCH_BASELINES=tuple(json.loads((HERE/'versions.json').read_text()))[:-1]
+PATCH_FROM=PATCH_BASELINES[-1]
 
 def require(ok,message):
     if not ok:
@@ -252,7 +253,7 @@ def install(drive,pkg,old,backup,action,*,clean=False):
         # the runtime files and Qt package after verifying the installed pair.
         if action in ('patch','undo-patch'):
             prior=(old/'VERSION').read_text().strip()
-            require(prior in (PATCH_FROM,'2.2.4','2.2.3','2.2.2','2.2.1','2.2.0','2.1.7','2.1.6','2.1.5','2.1.4','2.1.3'),'Unsupported previous release')
+            require(prior in PATCH_BASELINES,'Unsupported previous release')
             previous=release(old,prior)
             if action=='patch':
                 h=previous
