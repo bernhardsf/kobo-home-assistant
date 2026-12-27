@@ -378,7 +378,15 @@ int main(int argc,char **argv){
     settings.stop();
     settings.arm();
     assert(settings.timer.interval()==86400000);
+    assert(settings.save("3600"));
+    settings.suspended(90000);
+    settings.suspended(106000);
+    assert(settings.timer.interval()>3403000 && settings.timer.interval()<=3404000);
+    settings.reset();
+    assert(settings.timer.interval()==3600000 && !settings.suspendedMs);
     assert(settings.save("0") && !settings.timer.isActive());
+    settings.suspended(1000);
+    assert(!settings.timer.isActive());
     assert(IdleSleep(power,"sleep-seconds").seconds==0);
     owner=new Panel(&nextWelcome,QString::fromLocal8Bit(argv[1]),power,"sleep-seconds");
     panel=next.findChild<QWidget*>("koboHaPanel");

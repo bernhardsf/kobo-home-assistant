@@ -292,7 +292,10 @@ class Panel final : public QObject {
         top();
     }
     void pause(){
-        if(resting){resting=false;idle.stop();activeTouch();return;}
+        if(resting){
+            // Nickel has taken the foreground. Stop checking the Eco frontlight.
+            resting=false;idle.stop();activeTouch();send("pause");note("eco hidden");return;
+        }
         if(!state.awake())return;
         expanded=typing=false;
         wifi.reset();
@@ -335,11 +338,21 @@ class Panel final : public QObject {
         if(!inFront()){pause();return;}
         if(state.phase==Session::Failed || state.phase==Session::Closed)return;
         const auto now=sleepOffset();
-        if(now-offset>=150){
+        const auto gap=now-offset;
+        offset=now;
+        if(gap>=150){
+            // A background suspend can end with the same Eco panel still
+            // in front. The clock gap alone is not a request to reconnect.
+            if(resting){
+                note("eco background gap");
+                send("eco-gap "+QByteArray::number(qulonglong(state.epoch)));
+                idle.suspended(gap);
+                top();
+                return;
+            }
             pause();
             note("suspend gap");
         }
-        offset=now;
         if(resting)return;
         if(state.phase==Session::Paused){
             activeTouch();
@@ -471,7 +484,14 @@ class Panel final : public QObject {
         repaintPanel();
     }
     void output(const QByteArray &line){
-        if(resting && !line.startsWith("exit "))return;
+        if(resting && !line.startsWith("exit ")){
+            if(line=="eco-key "+QByteArray::number(qulonglong(state.epoch)) && inFront()){
+                note("eco power key");
+                if(!nav.resume){dismiss();return;}
+                leaveRest();
+            }else if(line=="eco-dark")note("eco light off");
+            return;
+        }
         auto fields=line.split(' ');
         if(line.startsWith("views ")&&nav.includeViews&&state.accepts()&&state.tab<nav.pins){
             const auto entries=QJsonDocument::fromJson(line.mid(6));

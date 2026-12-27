@@ -31,7 +31,7 @@ func validPower(v string) bool {
 
 type control struct {
 	policy, effective                      string
-	quiet                                  bool
+	quiet, eco                             bool
 	extras                                 []link
 	extraScript                            string
 	lastPin                                int
@@ -104,6 +104,24 @@ func (r *control) applyDefaults() {
 	}
 }
 
+// Eco turns the frontlight off as soon as it pauses. Check briefly for
+// a late firmware restore on the existing slow tick after each suspend.
+func (r *control) ecoLight(now time.Time, start bool) {
+	c := &r.c
+	if !r.eco || !c.enabled {
+		return
+	}
+	if start {
+		c.checkUntil = now.Add(4 * time.Second)
+	} else if !now.Before(c.checkUntil) {
+		return
+	}
+	if c.sleepLight() && (start || !c.dim) {
+		c.dim = true
+		fmt.Println("eco-dark")
+	}
+}
+
 func (r *control) command(s string, now time.Time) bool {
 	if s == "pace quiet" || s == "pace fast" {
 		r.quiet = s == "pace quiet"
@@ -128,10 +146,19 @@ func (r *control) command(s string, now time.Time) bool {
 	if s == "quit" {
 		return false
 	}
-	if s == "pause" || s == "eco-idle" {
-		if s == "eco-idle" && r.awake && r.dashboard {
-			r.c.sleepLight()
+	if strings.HasPrefix(s, "eco-gap ") {
+		if _, err := fmt.Sscanf(s, "eco-gap %d", &epoch); err == nil && r.eco {
+			next := samplePower()
+			if r.pausedPower.key.onePress(next.key) {
+				fmt.Println("eco-key", epoch)
+			} else {
+				r.ecoLight(now, true)
+			}
 		}
+		return true
+	}
+	if s == "pause" || s == "eco-idle" {
+		r.eco = s == "eco-idle" && r.awake && r.dashboard
 		if r.awake {
 			if r.history != nil {
 				r.history.trend = drainTrend{}
@@ -143,6 +170,7 @@ func (r *control) command(s string, now time.Time) bool {
 			r.nav.stopCheck()
 			r.c.adjust(int(r.b.tools.light.Swap(0)), now)
 			r.c.saveLevel(now)
+			r.ecoLight(now, true)
 			// Never write the backlight while Nickel owns a modal or sleeps.
 		}
 		return true
@@ -154,6 +182,8 @@ func (r *control) command(s string, now time.Time) bool {
 			return true
 		}
 		r.awaitResume = false
+		waking := !r.awake
+		r.eco = false
 		if !r.awake && r.pausedPower != (powerSample{}) {
 			r.pausedPower.compare(samplePower(), r.b.note)
 			r.pausedPower = powerSample{}
@@ -171,8 +201,12 @@ func (r *control) command(s string, now time.Time) bool {
 			// Let the browser verify HA while we read the backlight and
 			// battery gauge and possibly save a point to the history file.
 			r.probe()
-			r.c.wakeLight(now)
-			fmt.Println("lit")
+			// Revalidating a lost connection also uses "resume". It is
+			// not a user wake and must not change brightness or its timer.
+			if waking {
+				r.c.wakeLight(now)
+				fmt.Println("lit")
+			}
 			r.battery(now, true)
 		}
 		return true
@@ -314,6 +348,10 @@ func (r *control) verifyReply(message string) bool {
 }
 
 func (r *control) settings(now time.Time) {
+	if r.eco {
+		r.ecoLight(now, false)
+		return
+	}
 	if !r.awake || !r.dashboard {
 		return
 	}

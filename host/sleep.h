@@ -1,5 +1,6 @@
 #pragma once
 #include <QElapsedTimer>
+#include <QFile>
 #include <QSaveFile>
 #include <QTimer>
 #ifdef __linux__
@@ -43,6 +44,7 @@ inline int sleepDelay(const QByteArray &raw){
 struct IdleSleep {
     QTimer timer;
     QElapsedTimer inactivity;
+    qint64 suspendedMs=0;
     NickelSleep power;
     QString file;
     int seconds=600;
@@ -60,8 +62,15 @@ struct IdleSleep {
     void arm(){
         timer.stop();
         if(held || seconds<=0)return;
-        if(!inactivity.isValid())inactivity.start();
-        timer.start(int(qMax<qint64>(1,seconds*1000-inactivity.elapsed())));
+        if(!inactivity.isValid()){inactivity.start();suspendedMs=0;}
+        timer.start(int(qMax<qint64>(1,seconds*1000-inactivity.elapsed()-suspendedMs)));
+    }
+    // While the panel stays in Eco the Qt timer counts awake time only.
+    // Subtract the gap once, without rearming a disabled or fired timer.
+    void suspended(qint64 gap){
+        if(!timer.isActive() || gap<=0)return;
+        suspendedMs+=gap;
+        arm();
     }
     void reset(){inactivity.invalidate();arm();}
     void disconnected(){timer.stop();if(held)inactivity.invalidate();held=false;}

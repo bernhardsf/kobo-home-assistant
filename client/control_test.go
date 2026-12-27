@@ -242,3 +242,62 @@ func TestWarmWakeAfterTransientUnavailable(t *testing.T) {
 		})
 	}
 }
+
+func TestEcoLightAcrossBackgroundWake(t *testing.T) {
+	var out bytes.Buffer
+	d := t.TempDir()
+	now := time.Now()
+	write := func(name, value string) {
+		t.Helper()
+		if err := os.WriteFile(d+"/"+name, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("brightness", "30")
+	write("max_brightness", "100")
+	write("front-light-seconds", "600")
+	r := control{b: &bridge{out: &out}, c: controller{dir: d, preference: d + "/front-light-seconds"}, history: openChargeLog(d), attached: true, awake: true, live: true, dashboard: true, epoch: 1}
+	r.c.start(d, now)
+	r.command("policy E1 E ok", now)
+	out.Reset() // Exclude the initial power-mode notification.
+	r.command("eco-idle", now.Add(300*time.Second))
+	if !r.eco || r.live || r.awake || !r.c.dim || r.c.level() != 0 || r.c.timeout != 600 {
+		t.Fatal("Eco must dim immediately and leave the selected timer intact")
+	}
+	r.command("eco-gap 2", now.Add(390*time.Second))
+	r.settings(now.Add(496 * time.Second))
+	if !r.c.dim || r.c.level() != 0 {
+		t.Fatal("Eco light did not stay off")
+	}
+	write("brightness", "26")
+	r.command("eco-gap 2", now.Add(520*time.Second))
+	if r.c.level() != 0 {
+		t.Fatal("light came back on after background suspend")
+	}
+	write("brightness", "26")
+	r.settings(now.Add(522 * time.Second))
+	if r.c.level() != 0 || r.awake || r.live || out.Len() != 0 {
+		t.Fatal("background wake restarted dashboard or light")
+	}
+	r.command("resume 2 0", now.Add(540*time.Second))
+	if r.eco || !r.awake || r.live || r.c.level() != 30 {
+		t.Fatal("tap must restore brightness but keep controls gated")
+	}
+	if !r.verifyReply("online 2 0") {
+		t.Fatal("fresh reply rejected")
+	}
+	r.c.tick(now.Add(1140 * time.Second))
+	r.connectionEvent("offline")
+	r.command("resume 3 0", now.Add(1141*time.Second))
+	if !r.c.dim || r.c.level() != 0 {
+		t.Fatal("network reconnect turned on the light")
+	}
+	r.command("eco-idle", now.Add(1441*time.Second))
+	r.command("pause", now.Add(1442*time.Second))
+	write("brightness", "19")
+	r.command("eco-gap 4", now.Add(1443*time.Second))
+	r.settings(now.Add(1443 * time.Second))
+	if r.eco || r.c.level() != 19 {
+		t.Fatal("changed light while Nickel owned screen")
+	}
+}

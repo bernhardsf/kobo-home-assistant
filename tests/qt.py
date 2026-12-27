@@ -29,6 +29,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for file in list(host.glob('*.h'))+[host/'plugin.cpp',build.HERE/'launch/show-home.sh']:
         src=file.read_text().replace('/mnt/onboard',str(work)+'/usb')
         src=src.replace('/tmp/kobo-ha-open',str(work)+'/requests').replace('/proc/uptime',str(work)+'/uptime')
+        if file.name=='panel.h':
+            src=src.replace('qint64 sleepOffset(){','qint64 sleepOffset(){return read(runtimeRoot+"test-offset").toLongLong();')
         (host/file.name).write_text(src)
     app=work/'usb/.adds/kobrowser'
     slot=app/'v2'

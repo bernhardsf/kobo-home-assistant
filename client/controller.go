@@ -151,11 +151,18 @@ func (c *controller) wakeLight(now time.Time) {
 
 // Avoid a bright pulse when handing the display to Kobo's sleep screen.
 // Do not write the saved reader brightness or light up a dark panel.
-func (c *controller) sleepLight() {
-	if c.enabled && c.level() > 0 {
-		c.set(0)
+func (c *controller) sleepLight() bool {
+	if !c.enabled {
+		return false
 	}
-	c.take("dim")
+	level := c.level()
+	if level < 0 || (level > 0 && !c.set(0)) {
+		return false
+	}
+	if !c.dim {
+		c.take("dim")
+	}
+	return true
 }
 func (c *controller) restore() {
 	c.saveLevel(time.Now())
