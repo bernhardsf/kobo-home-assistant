@@ -22,7 +22,9 @@ Since v2.1.6, a failed session request while Wi-Fi returns leaves the loaded pag
 
 ### Diagnose a slow return
 
-Before reopening the dashboard, save `.adds/kobrowser/v2/session.log` privately over USB. Use elapsed milliseconds within one session. The clock may exclude time spent asleep.
+Starting with v2.1.7, opening the dashboard starts a new log. Sleep, wake and reconnect stay in the same log. Copy `.adds/kobrowser/v2/session.log` and the four previous logs (`session.1.log` through `session.4.log`, newest first) privately over USB. Each new log starts with the version and the reader’s UTC time and holds up to 32 KiB. Earlier versions keep only the current log.
+
+Use elapsed milliseconds within one session. The clock may exclude time spent asleep.
 
 | Log entries | What to measure |
 | --- | --- |

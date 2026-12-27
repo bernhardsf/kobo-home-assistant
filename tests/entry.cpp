@@ -44,6 +44,7 @@ int main(int argc,char**argv){
         auto panel=window.findChild<QWidget*>("vineaV2");
         assert(Trial::Panel::current() && panel && panel->isVisible());
         assert(Trial::read(Trial::trial+"session.log").contains("verified"));
+        if(i==1)assert(Trial::read(Trial::trial+"session.1.log").contains("verified"));
         tap(panel,1022,45);
         // The test drives nested event loops, so flush deleteLater from the outer level.
         QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);

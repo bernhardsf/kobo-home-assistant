@@ -48,8 +48,35 @@ public:
         return false;
     }
 };
+static void checkLogHistory(){
+    QTemporaryDir temp;
+    assert(temp.isValid());
+    const QString root=temp.path()+"/";
+    QFile current(root+"session.log");
+    assert(current.open(QIODevice::WriteOnly));
+    current.close();
+    for(int i=1;i<=7;++i){
+        assert(beginSessionLog(root));
+        assert(read(current.fileName()).startsWith("0 session v" KOBO_RELEASE " "));
+        assert(current.open(QIODevice::Append));
+        assert(current.write(QByteArray::number(i))==1);
+        current.close();
+        for(int n=1;n<=4;++n){
+            const auto path=root+QString("session.%1.log").arg(n);
+            assert(QFile::exists(path)==(i>n));
+            if(i>n)assert(read(path).endsWith("\n"+QByteArray::number(i-n)));
+        }
+        assert(!QFile::exists(root+"session.5.log"));
+    }
+    const auto blocker=root+"session.2.log";
+    assert(QFile::remove(blocker) && QDir().mkdir(blocker));
+    assert(!beginSessionLog(root));
+    assert(read(current.fileName()).endsWith("\n7"));
+    assert(read(root+"session.4.log").endsWith("\n3"));
+}
 int main(int argc,char **argv){
     QApplication app(argc,argv);
+    checkLogHistory();
     QWidget root;
     root.resize(1072,1448);
     // The real Welcome lives inside Nickel's HomePageView.

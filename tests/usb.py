@@ -64,6 +64,7 @@ def patch_roundtrip(base,new,prior):
     n.install(drive,new,None,base/'setup','fresh')
     (drive/n.UPDATE).unlink()
     (slot/'profile.json').write_text('fixture')
+    (slot/'session.log').write_text('wake sample')
     (slot/'settings/sleep-seconds').write_text('600')
     def stage(action,name):
         n.install(drive,new,prior,base/name,action)
@@ -78,6 +79,7 @@ def patch_roundtrip(base,new,prior):
     n.current(drive,n.release(new))
     assert n.digest(drive/n.UPDATE)==n.digest(new/'Kobo.tgz')
     assert (slot/'profile.json').read_text()=='fixture'
+    assert (slot/'session.log').read_text()=='wake sample'
     assert (slot/'settings/sleep-seconds').read_text()=='600'
 
 if __name__=='__main__':

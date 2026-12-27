@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QApplication>
 #include <QDir>
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QMouseEvent>
@@ -111,6 +112,28 @@ public:
     }
 };
 
+// Rotate only on a new dashboard, never on wake or a connection retry.
+bool beginSessionLog(const QString &root){
+    const QDir dir(root);
+    QStringList paths{dir.filePath("session.log")};
+    for(int i=1;i<=4;++i)paths << dir.filePath(QString("session.%1.log").arg(i));
+    for(const auto &path:paths){
+        const QFileInfo info(path);
+        if(info.isSymLink() || (info.exists() && !info.isFile()))return false;
+    }
+    if(QFileInfo(paths.first()).size()>0){
+        if(QFile::exists(paths.last()) && !QFile::remove(paths.last()))return false;
+        for(int i=paths.size()-1;i>0;--i){
+            if(QFile::exists(paths[i-1]) && !QFile::rename(paths[i-1],paths[i]))return false;
+        }
+    }
+    QFile log(paths.first());
+    if(!log.open(QIODevice::Append) || log.size()!=0)return false;
+    const QByteArray header=QByteArray("0 session v" KOBO_RELEASE " ")+
+        QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toUtf8()+"\n";
+    return log.write(header)==header.size() && log.flush();
+}
+
 // Nickel can discard a whole window on wake. The application owns the
 // session and its private renderer. Only the presentation belongs to Home.
 class Panel final : public QObject {
@@ -135,7 +158,7 @@ class Panel final : public QObject {
     qint64 offset=sleepOffset();
     int gesture=-1,language=0,charge=-1;
     bool charging=false,dirty=false,linked=false,dim=false,unavailable=false;
-    bool disconnected=false;
+    bool disconnected=false,logging=false;
     QImage image{widthPx,body,QImage::Format_RGB16};
     QString program;
     QByteArray lastStop;
@@ -145,9 +168,10 @@ class Panel final : public QObject {
     }
     void note(const char *message) const {
         // Fixed labels only. Never log input, URLs, credentials or page data.
+        if(!logging)return;
         QFile f(trial+"session.log");
-        if(f.open(QIODevice::Append) && f.size()<32768)
-            f.write(QByteArray::number(clock.elapsed())+" "+message+"\n");
+        const QByteArray line=QByteArray::number(clock.elapsed())+" "+message+"\n";
+        if(f.open(QIODevice::Append) && f.size()+line.size()<=32768)f.write(line);
     }
     void send(const QByteArray &line){
         if(job && job->process.state()!=QProcess::NotRunning)
@@ -619,8 +643,7 @@ public:
             note("idle sleep requested");
             if(!idle.power.sleep())note("idle sleep unavailable");
         });
-        QFile f(trial+"session.log");
-        if(f.open(QIODevice::WriteOnly|QIODevice::Truncate))f.close();
+        logging=beginSessionLog(trial);
         bind(welcome);
         image.fill(Qt::white);
         wakeCheck.setSingleShot(true);

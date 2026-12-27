@@ -28,7 +28,7 @@ To capture sample screens, create an empty directory and set `KOBO_SCREENS` to i
 
 ## Versioning
 
-After changing shipped inputs run `python3 -B build.py --bump`, then `python3 -B verify.py`. Commit `versions.json` with the change. Documentation and test edits keep the existing version. Keep archived packages for any deployed source versions. The v2.1.6 installer accepts the matched v2.1.3, v2.1.4 and v2.1.5 archives for upgrade and rollback.
+After changing shipped inputs run `python3 -B build.py --bump`, then `python3 -B verify.py`. Commit `versions.json` with the change. Documentation and test edits keep the existing version. Keep archived packages for any deployed source versions. The v2.1.7 installer accepts the matched archives from v2.1.3 through v2.1.6 for upgrade and rollback.
 
 The standalone source starts at v2.1.4. The v2.1.3 record identifies the preceding reader build. Its source history, runtime archive and household configuration stay outside this repository.
 
