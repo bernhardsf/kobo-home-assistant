@@ -226,7 +226,14 @@ with sync_playwright() as driver:
     click("display")
     page.locator("#brightness").press("ArrowRight")
     click("settings")
-    click("battery")
+    click("battery","battery")
+    click("power-mode/Eco","eco")
+    assert page.locator(".power-badge").inner_text()=="E"
+    click("toggle/boost")
+    click("power-mode/Performance")
+    assert page.locator("#timeout").input_value()=="30 seconds"
+    click("power-mode/Balanced")
+    click("toggle/boost")
     assert page.locator("#percent").inner_text()=="32%"
     click("battery-close")
     assert "Artwork" not in page.locator("#page").inner_text()

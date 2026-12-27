@@ -209,6 +209,12 @@ input[type=range]{width:100%;accent-color:var(--ink);height:86px}
 .prefs-head{justify-content:center;position:relative}
 #screen .prefs-head h2{margin:0}
 .prefs-head button{position:absolute;left:0;display:flex;width:auto;gap:10px;align-items:center;font-weight:400}
+.power-badge{display:grid;place-items:center;border:3px solid;width:44px;height:44px;font-size:31px;font-weight:bold}
+.power-settings{font-size:37px;margin:0 0 21px}
+.power-settings .picker{margin:12px 0;border-radius:2px}
+.power-settings .picker button{font-size:35px;min-height:94px}
+.power-hint{font-size:32px}
+.power-settings .line{min-height:100px;height:105px}
 </style>
 </head>
 <body>
@@ -363,7 +369,7 @@ const sample="https://homeassistant.local:8123";
 const presets=["Morning","Evening","Reading","Movie"];
 const lamps=["Sofa","Bookshelf","Island","Dining table","Bedside","Wardrobe","Mirror","Shower"];
 const fresh=()=>({wifi:true,server:"",url:sample,path:"/dashboard-home/overview",mode:"Standard",tabs:[],first:0,includeViews:false,
- brightness:31,timeout:"15 seconds",sleep:"10 minutes",wake:true,boot:true,language:"English",zone:"Local time",
+ powerMode:"Balanced",boost:true,explicitTimeout:false,brightness:31,timeout:"15 seconds",sleep:"10 minutes",wake:true,boot:true,language:"English",zone:"Local time",
  flash:"On view changes",warning:true,lights:[1,1,0,0,0,0,1,0],temp:21,scene:""});
 let serverUp=true;
 const reachable=()=>s.wifi&&serverUp;
@@ -374,7 +380,7 @@ const back=(title,act)=>`<header class="head"><button class="back" data-do="${ac
 const line=(ico,title,sub="",act="")=>`<${act?"button":"div"} class="line" ${act?'data-do="'+act+'"':""}>${icon(ico)}<span class="desc"><b>${esc(title)}</b>${sub?"<small>"+esc(sub)+"</small>":""}</span>${act?icon("next"):""}</${act?"button":"div"}>`;
 const info=(ico,k,v)=>`<div class="line">${icon(ico)}<b>${k}</b><div class="grow"></div><span class="end">${esc(v)}</span></div>`;
 const note=(txt,ico="info",cls="")=>`<div class="noteBox ${cls}" role="status">${icon(ico)}<span>${esc(txt)}</span></div>`;
-const footer='<div class="foot">Kobo Home Assistant · v2.1.7</div>';
+const footer='<div class="foot">Kobo Home Assistant · v2.2.0</div>';
 const spacer='<div class="grow"></div>';
 const grid=(a,b)=>`<div class="grid">${a}${b}</div>`;
 const account="Kobo";
@@ -416,7 +422,7 @@ function settings(){
  ${row("display","Display",s.brightness+"% brightness")}
  ${row("sleep","Sleep & power",s.sleep)}
  ${row("language","Language & time",s.language)}
- ${row("system","System","v2.1.7")}`;
+ ${row("system","System","v2.2.0")}`;
 }
 function serverValue(){
  const raw=s.url.trim();
@@ -622,6 +628,12 @@ function applyLink(remove){
 
  edit=null;goto("dashboard");
 }
+function powerSettings(){
+ return `<section class="power-settings"><strong>Power mode</strong>
+ <div class="picker">${["Performance","Balanced","Eco"].map(name=>`<button data-do="power-mode/${name}" aria-pressed="${s.powerMode===name}">${name}</button>`).join("")}</div>
+ <div class="power-hint">${({Performance:"Live updates at full speed",Balanced:"Stays live · Fewer checks after 30 s",Eco:"Pauses after 5 min · Tap to reconnect"})[s.powerMode]}</div>
+ ${toggle("boost","Performance while charging")}</section>`;
+}
 function display(){
  return `<label class="field"><span class="row">Frontlight brightness <output id="percent">${s.brightness}%</output></span>
  <input id="brightness" type="range" min="1" max="100" value="${s.brightness}"></label>`+
@@ -630,8 +642,8 @@ function display(){
 function options(){
  const title=categories.find(([id])=>id===screen)?.[2]||"Battery";
  const parts={
-   battery:()=>info("battery","Battery","78% · On battery")+'<div class="pad"></div>'+display()+line("moon","Sleep after",s.sleep,"sleep"),
-   display:()=>display()+select("Screen refresh","flash",["On view changes","Every page","Manual"],s.flash),
+   battery:()=>powerSettings()+display()+line("moon","Sleep after",s.sleep,"sleep"),
+   display:()=>powerSettings()+display()+select("Screen refresh","flash",["On view changes","Every page","Manual"],s.flash),
    sleep:()=>select("Sleep after","sleep",["15 seconds","30 seconds","1 minute","2 minutes","5 minutes","10 minutes","30 minutes","1 hour","3 hours","6 hours","12 hours","24 hours","Never"],s.sleep)+toggle("wake","Resume on wake")+toggle("warning","Warn below 10% battery")+info("moon","Sleep screen","Kobo default")+note("Your Kobo handles the sleep screen. Its existing settings stay in place."),
    startup:()=>toggle("boot","Open Home Assistant on boot")+note("Keep Home available when Wi-Fi is offline. Close the dashboard with × to return here."),
    language:()=>select("Language","language",["English","Deutsch","Español","日本語","Français","Italiano"],s.language)+
@@ -701,7 +713,7 @@ function draw(){
  $("#server").setAttribute("aria-pressed",String(serverUp));
  $("#wifi").innerHTML=icon(s.wifi?"wifi":"offline")+(s.wifi?"Wi-Fi on":"Wi-Fi off");
  $("#wifi").setAttribute("aria-pressed",String(s.wifi));
- $(".bar").innerHTML=`<span class="time">10:42</span>${["home","settings"].includes(screen)?'<button data-do="battery" aria-label="Brightness">'+icon("sun")+'</button>':""}${icon(s.wifi?"wifi":"offline")}<button data-do="battery" aria-label="Battery and brightness">${icon("battery")} 78%</button>`;
+ $(".bar").innerHTML=`<span class="time">10:42</span><button data-do="battery" aria-label="Power mode · ${s.powerMode}"><span class="power-badge">${s.powerMode[0]}</span></button>${icon(s.wifi?"wifi":"offline")}<button data-do="battery" aria-label="Battery and brightness">${icon("battery")} 78%</button>`;
  $("#page").innerHTML=pageContent();
 }
 function goto(next){
@@ -780,6 +792,10 @@ function action(value){
  case "battery":if(screen==="battery"){goto(previous);return}previous=screen;goto("battery");return;
  case "battery-close":goto(previous);return;
 
+ case "power-mode":
+   s.powerMode=arg;
+   if(!s.explicitTimeout)s.timeout=arg==="Performance"?"30 seconds":"15 seconds";
+   break;
  case "toggle":s[arg]=!s[arg];break;
  case "demo":openPanel(true);return;
  case "open":openPanel(false);return;
@@ -822,6 +838,7 @@ $("#page").oninput=e=>{
    edit.path=el.value;
    $("#link-error").textContent="";break;
  case "position":edit.position=Number(el.value);break;
+ case "timeout":s.timeout=el.value;s.explicitTimeout=true;break;
  case "brightness":s.brightness=Number(el.value);$("#percent").textContent=s.brightness+"%";break;
  default:if(el.tagName==="SELECT"&&Object.hasOwn(s,el.id))s[el.id]=el.value;
  }
