@@ -5,7 +5,7 @@
 Use a Kobo Clara Colour as a touch controller for your existing Home Assistant dashboards. Open a view, adjust the frontlight, put the reader to sleep and return to the selected tab. You can still go back to Kobo Home to read a book.
 
 <p align="center">
-  <img src="docs/images/welcome.png" width="31%" alt="First launch with connection and demo options">
+  <img src="docs/images/home.png" width="31%" alt="Native Home Assistant launcher">
   <img src="docs/images/demo.png" width="31%" alt="Rooms in the simulated apartment">
   <img src="docs/images/energy.png" width="31%" alt="Weekly energy chart in the demo">
 </p>
@@ -21,14 +21,14 @@ Open [design/index.html](design/index.html) from your local checkout in a deskto
 | Mode | What you see |
 | --- | --- |
 | Standard | Your Home Assistant view with its own navigation |
-| Custom tabs | Up to ten named views on one server. Three fit in the header, with the rest under **⋮** |
+| Custom tabs | [Import or edit up to 64 tabs](design/tabs.md). Three stay in the header. **⋮** shows the rest and optional dashboard views |
 | Demo | A sample apartment with lights, scenes, climate and energy data |
 
 Home Assistant controls each view’s layout and permissions. Choose a compact view there if you want to hide its sidebar. The header shows Wi-Fi status. Tap **Battery** for brightness, light timeout, sleep timer, 24-hour charge history and app version. Press **×** to leave the dashboard.
 
-## 🛠️ Developer preview · v2.1.4
+## 🛠️ Developer preview · v2.1.5
 
-This first standalone build targets **Clara Colour 0393**, firmware **6.1.286258**, [KOBrowser 0.1.0](https://github.com/avoloshko/KOBrowser) and [NickelMenu](https://github.com/pgaskin/NickelMenu). Other firmware and devices are unverified. The reader software includes a native plugin. Back up your reader before testing.
+This build targets **Clara Colour 0393**, firmware **6.1.286258**, [KOBrowser 0.1.0](https://github.com/avoloshko/KOBrowser) and [NickelMenu](https://github.com/pgaskin/NickelMenu). Other firmware and devices are unverified. The reader software includes a native plugin. Back up your reader before testing.
 
 - [Build and test](docs/development.md) on macOS, including the offline browser and USB simulations.
 - [Install and recover](docs/reader.md) on the supported reader. Physical testing of this standalone build is pending.

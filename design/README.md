@@ -30,4 +30,4 @@ From the repository root run `python3 design/preview.py /path/to/tabs.json` and 
 | `icon` | `home`, `floor-plan`, `scenes`, `car`, `light`, `energy`, `climate`, `grid`, `sun`, `moon`, `link` or `none` |
 | `section` | Optional one-based section 1–3 for the compatible single-page panel. Omit for ordinary URLs |
 
-The browser prototype is offline. The [native implementation notes](tabs.md) describe the changes needed for the reader.
+The browser prototype is offline. The [native implementation notes](tabs.md) cover USB file names and how live view discovery works.

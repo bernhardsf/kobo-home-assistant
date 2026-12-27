@@ -1,21 +1,23 @@
-# Taking custom tabs to the reader
+# Custom tabs on the Kobo
 
-This is a design proposal. The current Qt build still distinguishes Reader and Custom tabs, accepts ten custom links and does not import JSON.
+**Settings → Dashboard & tabs → Custom tabs** edits the native header. Home Assistant owns the dashboard content and permissions. Standard keeps its own navigation. Demo runs offline.
 
-## One settings page
+<p>
+  <img src="../docs/images/settings.png" width="38%" alt="Kobo settings with separate Home Assistant and Device groups">
+  <img src="../docs/images/tabs.png" width="38%" alt="Three custom pins and import and export options">
+</p>
 
-1. In [Home](../host/home.h) and [actions](../host/actions.inc), offer Standard, Custom tabs and Demo. A new profile has zero pins. A migrated Reader profile opens as a three-pin draft. Preserve the saved mode and credentials until the user saves.
-2. Read an optional `tabs.json` from the app’s USB folder into a temporary draft. Allow edits before committing. Parse only the [navigation fields](README.md#preload-your-own-file). Validate in both [Qt](../host/profile.h) and [Go](../client/profile.go). Keep sign-in, server address and permissions separate. Retain the previous settings on malformed input or failed writes.
-3. Render icons from a local list. Use one layout calculation for the three buttons and ⋮, shared by painting, hit testing and preview. Show four rows at a time. Page changes should redraw just the menu. Match capacity limits in Qt and Go before increasing the existing limit.
+## Files and settings
 
-## One page or several URLs
+- A fresh account starts with no pins. A migrated Reader profile opens as an editable three-section draft. Back leaves the saved profile intact.
+- Copy a [version 1 file](README.md#preload-your-own-file) to `.adds/kobrowser/v2/tabs.json` over USB. After ejecting, tap **Import JSON**, review the draft and choose **Save dashboard**. A malformed file leaves the draft intact.
+- **Export JSON** writes the draft to `tabs-export.json` in the same directory, replacing a previous export. It includes labels, icons, relative destinations, sections, the default tab and the extra-views option. Keep sensitive information out of labels and URLs.
+- Tap a tab to edit it. **Position** moves it directly into the header or overflow. The first three stay visible. Tap **⋮** for four more at a time. One file can hold up to 64 pins.
 
-Use the pair `(path, section)` as the target. Existing Reader tabs share one document. Map the adapter’s zero-based section to the one-based file value only at the import and export boundary. Preserve the original order of sections even when a user reorders the header.
+## Runtime
 
-For a change within the same document, call [the section adapter](../client/reader-tabs.js) and keep the WebSocket. For another URL, use [normal navigation](../client/navigation.go). On return to the panel, restore the section after the card attaches. Keep the selected target across sleep and require a new authenticated reply before unlocking controls.
+[Qt](../host/profile.h) validates the file and builds a new navigation object from recognized fields. The [helper](../client/profile.go) checks destinations again. The [section adapter](../client/reader-tabs.js) maps each one-based section to the existing page, so reordering a pin leaves its destination unchanged. Ordinary URLs load a new document. Wake still requires a verified reply for the selected tab.
 
-## Populating ⋮
+**Include Home Assistant views** adds up to 64 unpinned views after the saved tabs. The [browser](../client/setup.in.js) reads the active dashboard’s [rendered view tabs](https://github.com/home-assistant/frontend/blob/dev/src/panels/lovelace/hui-root.ts) after verification. The [helper](../client/views.go) filters by dashboard path and keeps the list in memory. A view selected from this list gets a temporary registration for its exact URL. A failed HTTP preflight returns to the last verified pin.
 
-In the authenticated dashboard, collect the views available to the current user from that dashboard’s navigation. Send only validated relative destinations, short labels and supported icon names to the native header. Do not scrape unrelated pages, request admin access or assume every dashboard exposes its views. Keep the list in memory and clear it on sign-out, reconnect or a server change. Fall back to saved tabs when no list is available.
-
-Deduplicate against pinned paths. Put unpinned views after custom overflow. The user’s current Home Assistant permissions still apply to every selection. Handle a missing or denied destination by returning to the previous verified view. Test accounts with different access, duplicate paths, 12+ views, revoked access, a server change and a wake on the last page.
+Discovery depends on Home Assistant’s frontend markup. Hidden, disabled and missing tabs are skipped. A single-view or custom dashboard may expose no extra tabs. Pin other destinations manually. The offline header preview shows only saved pins on the device. The desktop demo uses simulated extra views.

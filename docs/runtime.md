@@ -10,7 +10,7 @@ The [display library](../display/private.c) sends frames to memory. [Qt](../host
 
 [Enrollment](../client/enroll.go) uses the Home Assistant authorization flow. The [profile](../client/profile.go) binds the selected server and view paths. The reader passes short-lived tokens to the dashboard. Account labels have no effect on permissions.
 
-Standard and Custom tabs use [the regular frontend](../client/standard.js). An optional [three-tab adapter](../client/reader-tabs.js) supports previously migrated profiles whose dashboard switches sections within a single page. The household dashboard, entities and configuration are external. Some internal plugin and file identifiers retain their original names for upgrade compatibility.
+Standard and Custom tabs use [the regular frontend](../client/standard.js). An optional [three-tab adapter](../client/reader-tabs.js) supports previously migrated profiles and [custom pins](../design/tabs.md) that switch sections within a single page. The household dashboard, entities and configuration are external. Some internal plugin and file identifiers retain their original names for upgrade compatibility.
 
 ## Sleep and wake
 
