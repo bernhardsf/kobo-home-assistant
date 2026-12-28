@@ -11,6 +11,7 @@ if __name__=='__main__':
     if not os.environ.get('CHROME'):
         raise SystemExit('Set CHROME to the desktop Chrome executable for the private pipe test.')
     check('tests/translations.py')
+    check('tests/battery_report_test.py')
     check('build.py')
     check('tests/arm.py',DEFAULT/'package/private.so')
     check('tests/qt.py')
