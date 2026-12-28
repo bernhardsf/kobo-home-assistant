@@ -12,6 +12,11 @@ const batteryRoot = "/sys/class/power_supply"
 
 // Read the same gauge as the native bar. A failed read isn't a 0% reading.
 func gauge(root string) (int, bool) {
+	pct, status := gaugeStatus(root)
+	return pct, status == "Charging"
+}
+
+func gaugeStatus(root string) (int, string) {
 	entries, _ := os.ReadDir(root)
 	for _, entry := range entries {
 		attr := func(name string) string {
@@ -24,10 +29,10 @@ func gauge(root string) (int, bool) {
 		s := attr("capacity")
 		n, err := strconv.Atoi(s)
 		if err == nil && len(s) <= 3 && strings.Trim(s, "0123456789") == "" && n >= 0 && n <= 100 {
-			return n, attr("status") == "Charging"
+			return n, attr("status")
 		}
 	}
-	return -1, false
+	return -1, ""
 }
 
 // A session estimate uses contiguous discharge in one mode. Never infer a

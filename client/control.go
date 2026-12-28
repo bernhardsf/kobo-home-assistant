@@ -30,6 +30,7 @@ func validPower(v string) bool {
 }
 
 type control struct {
+	meter                                  *modeMeter
 	policy, effective                      string
 	quiet, eco                             bool
 	extras                                 []link
@@ -134,6 +135,7 @@ func (r *control) command(s string, now time.Time) bool {
 				r.history.trend = drainTrend{}
 			}
 			r.policy, r.effective = f[1], f[2]
+			r.measureMode()
 			r.applyDefaults()
 			if r.live {
 				r.emit("clara-power", r.powerDetails(f[3] == "ok"))
@@ -173,6 +175,7 @@ func (r *control) command(s string, now time.Time) bool {
 			r.ecoLight(now, true)
 			// Never write the backlight while Nickel owns a modal or sleeps.
 		}
+		r.measureMode()
 		return true
 	}
 	if _, e := fmt.Sscanf(s, "resume %d %d", &epoch, &tab); e == nil && epoch >= r.epoch && tab >= 0 && tab < r.routes().count() {
@@ -209,6 +212,7 @@ func (r *control) command(s string, now time.Time) bool {
 			}
 			r.battery(now, true)
 		}
+		r.measureMode()
 		return true
 	}
 	if !r.awake {
@@ -387,6 +391,12 @@ func (r *control) settings(now time.Time) {
 
 func serve(tmp string, b *bridge, done <-chan struct{}) string {
 	r := control{b: b, c: controller{dir: tmp, preference: profile + "/front-light-seconds"}, history: openChargeLog(profile)}
+	r.meter = newModeMeter(profile)
+	defer func() {
+		if r.meter.mode != "" && storageAvailable() {
+			r.meter.change("closed")
+		}
+	}()
 	defer r.nav.stopCheck()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)

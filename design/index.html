@@ -389,7 +389,7 @@ const back=(title,act)=>`<header class="head"><button class="back" data-do="${ac
 const line=(ico,title,sub="",act="")=>`<${act?"button":"div"} class="line" ${act?'data-do="'+act+'"':""}>${icon(ico)}<span class="desc"><b>${esc(title)}</b>${sub?"<small>"+esc(sub)+"</small>":""}</span>${act?icon("next"):""}</${act?"button":"div"}>`;
 const info=(ico,k,v)=>`<div class="line">${icon(ico)}<b>${k}</b><div class="grow"></div><span class="end">${esc(v)}</span></div>`;
 const note=(txt,ico="info",cls="")=>`<div class="noteBox ${cls}" role="status">${icon(ico)}<span>${esc(txt)}</span></div>`;
-const footer='<div class="foot">Kobo Home Assistant · v2.2.9</div>';
+const footer='<div class="foot">Kobo Home Assistant · v2.3.0</div>';
 const spacer='<div class="grow"></div>';
 const grid=(a,b)=>`<div class="grid">${a}${b}</div>`;
 const account="Kobo";
@@ -431,7 +431,7 @@ function settings(){
  ${row("display","Display",s.brightness+"% brightness")}
  ${row("sleep","Sleep & power",s.sleep)}
  ${row("language","Language & time",s.language)}
- ${row("system","System","v2.2.9")}`;
+ ${row("system","System","v2.3.0")}`;
 }
 function serverValue(){
  const raw=s.url.trim();
