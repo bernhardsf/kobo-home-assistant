@@ -108,6 +108,8 @@ python3 -B native.py freeze
 
 Freeze once, keep the matched package and return to step 2. Rebuilding can change archive hashes.
 
+**Testing v2.3.0 on Clara Colour** · From a verified v2.2.9 install, use `python3 -B native.py patch --previous /path/to/v2.2.9/release` after freezing. Eject, restart and confirm the version. To roll back, use `undo-patch` with the same path from the v2.3.0 checkout, eject and restart. Keep both packages.
+
 For wake diagnostics, compare elapsed milliseconds from `wake without route` to `network-ready`, then to `verified`. A token refresh can keep the page open. A new `dashboard document ready` means a document loaded. The current log and four previous sessions stay in `.adds/kobrowser/v2/`. Keep them private.
 
 Before downgrading to an older tab format, remove surplus pins to keep the profile below 32 KiB after exporting it. A runtime rollback leaves sleep pictures in place. Back up both picture folders before removing the app.

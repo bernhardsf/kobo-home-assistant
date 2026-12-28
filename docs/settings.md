@@ -88,6 +88,10 @@ A Panel view makes one card full width. It does not hide Home Assistant’s navi
 
 Tap the battery or letter beside Wi-Fi for quick controls. **Use Performance while charging** restores your choice when unplugged. **Light off after** and **Sleep after** both count from your last interaction. Eco can turn the light off sooner. Background wakes keep the pause bar in place and preserve the sleep timer. Enable **Resume dashboard on wake** to return to your last tab.
 
+**Battery comparison · v2.3.0** · With the reader mounted, run `python3 -B battery_report.py /Volumes/KOBOeReader/.adds/kobrowser/v2/settings` from the checkout. Compare similar days at the same brightness. Active and paused Eco are separate. Sleep estimates require at least 10 seconds hidden and 90% of that time suspended. The report skips uncertain and powered intervals.
+
+The reader records completed intervals locally in `battery-modes.jsonl` and one rotated copy (64 KiB total). It reads the gauge at transitions without setting a wake timer. These private logs include times, mode, charge levels and suspend duration.
+
 ## 🌙 Sleep pictures
 
 <p align="center">
